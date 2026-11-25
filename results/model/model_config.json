@@ -1,0 +1,33 @@
+{
+    "features": [
+        "age",
+        "bedtime_phone_minutes",
+        "screen_brightness_pct",
+        "blue_light_filter_active",
+        "caffeine_post_5pm_mg",
+        "physical_activity_min",
+        "sleep_latency_min",
+        "total_sleep_hours",
+        "deep_sleep_pct",
+        "rem_sleep_pct"
+    ],
+    "ui_features": [
+        "age",
+        "total_sleep_hours",
+        "bedtime_phone_minutes",
+        "sleep_latency_min",
+        "caffeine_post_5pm_mg",
+        "physical_activity_min",
+        "screen_brightness_pct"
+    ],
+    "imputed_features": [
+        "blue_light_filter_active",
+        "deep_sleep_pct",
+        "rem_sleep_pct"
+    ],
+    "imputation_values": {
+        "blue_light_filter_active": 0.0,
+        "deep_sleep_pct": 21.9,
+        "rem_sleep_pct": 19.1
+    }
+}
