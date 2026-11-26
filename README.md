@@ -1,266 +1,122 @@
-\## Project Structure
+# Next-Day Fatigue Predictor
 
-ml-nextday-fatiguescore-predictor/
+Predicts how fatigued someone will feel tomorrow (score 1–10) from last night's sleep and
+evening habits, using an XGBoost model trained on the Kaggle dataset
+*Sleep Debt and Screen Time: Late Night Phone Habits*. Includes a Streamlit dashboard.
 
-│
+![Prediction page](docs/screenshots/predict.png)
 
-├── data/
-
-│   ├── raw/
-
-│   │   └── bedtime\_screentime\_sleep\_debt.csv
-
-│   └── cleaned/
-
-│       └── sleep\_data\_cleaned.csv
-
-│
-
-├── Src/
-
-│   ├── Feature\_engineering.py
-
-│   ├── nextday\_fatigue\_score\_prediction\_Model(approach1\_no need to use).py
-
-│   ├── nextday\_fatigue\_score\_prediction\_Model.py
-
-│   └── predict\_fatigue.py
-
-│
-
-├── results/
-
-│   ├── feature\_engineering/
-
-│   │   ├── fatigue\_by\_sleep\_duration.png
-
-│   │   ├── fatigue\_distribution.png
-
-│   │   └── fatigue\_feature\_correlation.png
-
-│   │
-
-│   └── model/
-
-│       ├── actual\_vs\_predicted.png
-
-│       ├── feature\_importances.png
-
-│       ├── lr\_loss\_curve.png
-
-│       ├── metric\_comparison.png
-
-│       ├── model\_config.json
-
-│       └── xgb\_fatigue\_model.json
-
-│
-
-├── project report/
-
-│   └── Sleep\_Fatigue\_Prediction\_Report.pdf
-
-│
-
-├── Fatigue\_Prediction\_Project\_Checkpoints.docx
-
-├── ML\_Project\_Proposal.pdf
-
-├── Project UI.png
-
-├── .gitignore
-
-└── README.md
-
-
-
-\## Source Code Description
-
-
-
-| File | Description |
-
-
-
-| `Feature\_engineering.py` | Data cleaning, validation, exploratory data analysis and cleaned dataset generation. |
-
-| `nextday\_fatigue\_score\_prediction\_Model(approach1\_no need to use).py` | Initial experimental approach using different feature subsets across regression models. Retained for comparison and reference. |
-
-| `nextday\_fatigue\_score\_prediction\_Model.py` | Final modelling approach using a consistent feature set, model evaluation, cross-validation, imputation analysis and XGBoost model export. |
-
-| `predict\_fatigue.py` | Loads the trained XGBoost model and generates fatigue predictions without retraining. |
-
-
-
-\## Results Directory
-
-
-
-\### Feature Engineering Results
-
-
-
-\- `fatigue\_distribution.png`: Distribution of next-day fatigue scores.
-
-\- `fatigue\_feature\_correlation.png`: Correlation between input features and fatigue scores.
-
-\- `fatigue\_by\_sleep\_duration.png`: Average fatigue across sleep duration groups.
-
-
-
-\### Model Results
-
-
-
-\- `actual\_vs\_predicted.png`: Comparison of actual and predicted fatigue scores.
-
-\- `feature\_importances.png`: Model-based feature importance.
-
-\- `lr\_loss\_curve.png`: Convergence of Linear Regression implemented from scratch.
-
-\- `metric\_comparison.png`: Performance comparison across regression models.
-
-\- `model\_config.json`: Model input feature order and imputation configuration.
-
-\- `xgb\_fatigue\_model.json`: Trained XGBoost model selected for deployment.
-
-
-
-\## How to Run the Project
-
-
-
-\### Step 1: Install Dependencies
-
-
+## Quick start
 
 ```bash
-
-pip install pandas numpy matplotlib scikit-learn xgboost
-
+pip install -r requirements.txt
+streamlit run app/streamlit_app.py
 ```
 
+The trained model is already in `results/model/`, so the app works without the dataset.
 
-
-\### Step 2: Prepare the Dataset
-
-
-
-Place the raw dataset inside:
-
-
+## Project structure
 
 ```text
-
-data/raw/
-
+ml-nextday-fatiguescore-predictor/
+├── app/
+│   └── streamlit_app.py          # Streamlit dashboard (4 pages)
+├── Src/
+│   ├── config.py                 # Shared paths, feature lists, ranges, fatigue bands
+│   ├── Feature_engineering.py    # Cleaning, validation, EDA plots
+│   ├── nextday_fatigue_score_prediction_Model.py   # Train, compare, export XGBoost
+│   ├── nextday_fatigue_score_prediction_Model(approach1_no need to use).py
+│   └── predict_fatigue.py        # Load saved model, predict + explain (also a CLI)
+├── tests/
+│   └── test_predict.py           # Prediction and input-validation tests
+├── data/                         # Not committed: place the Kaggle CSV in data/raw/
+├── results/
+│   ├── feature_engineering/      # EDA plots
+│   └── model/                    # Plots, xgb_fatigue_model.json, model_config.json
+├── docs/screenshots/
+├── project report/
+├── .streamlit/config.toml        # App theme
+└── requirements.txt
 ```
 
+## The app
 
+| Page | What it shows |
+|---|---|
+| **Predict Fatigue** | Form with 7 inputs → score, Low/Moderate/High level, gauge, per-input explanation (TreeSHAP), "what if" scenarios and personalised tips |
+| **About the Model** | Pipeline, model choice, fatigue levels, limitations |
+| **Insights** | Model comparison, cost of imputing 3 inputs, feature importance, all result charts |
+| **Dataset & Features** | Every feature, its meaning, valid range, and whether it's asked or defaulted |
 
-\### Step 3: Data Cleaning and Feature Engineering
+Fatigue levels: **Low** 1.0–3.9 · **Moderate** 4.0–6.9 · **High** 7.0–10.
 
+Inputs outside the range the model saw in training are accepted but flagged, because tree
+models just repeat their edge prediction beyond that range.
 
+## Full pipeline (needs the dataset)
+
+1. Download the Kaggle CSV to `data/raw/bedtime_screentime_sleep_debt.csv`.
+2. Clean the data and make EDA plots:
+   ```bash
+   python Src/Feature_engineering.py
+   ```
+3. Train and compare Linear Regression (from scratch), Decision Tree, Random Forest and
+   XGBoost; export XGBoost:
+   ```bash
+   python Src/nextday_fatigue_score_prediction_Model.py
+   ```
+   Writes metrics (`model_results.csv`, `cv_results.csv`, `xgb_imputation_results.csv`,
+   `feature_importances.csv`), plots, the model and its config to `results/model/`.
+   The Insights page picks up the CSVs automatically.
+
+## Predicting from code or the command line
+
+```python
+import sys; sys.path.insert(0, "Src")
+from predict_fatigue import predict_fatigue, explain_prediction
+
+predict_fatigue({
+    "age": 25, "total_sleep_hours": 6.5, "bedtime_phone_minutes": 90,
+    "sleep_latency_min": 25, "caffeine_post_5pm_mg": 100,
+    "physical_activity_min": 30, "screen_brightness_pct": 70,
+})
+```
 
 ```bash
-
-python Src/Feature\_engineering.py
-
+python Src/predict_fatigue.py --age 25 --sleep 5 --phone 120 --latency 45 --caffeine 150 --activity 10 --brightness 80
 ```
 
+The three inputs users rarely know (`blue_light_filter_active`, `deep_sleep_pct`,
+`rem_sleep_pct`) are filled with the training median/mode stored in `model_config.json`.
 
-
-This generates the cleaned dataset in `data/cleaned/`
-
-and saves EDA plots in `results/feature\_engineering/`.
-
-
-
-\### Step 4: Model Training and Evaluation
-
-
+## Tests
 
 ```bash
-
-python Src/nextday\_fatigue\_score\_prediction\_Model.py
-
+python -m pytest -q
 ```
 
+## Results (from the technical report)
 
+| Model | Test MAE | Test MSE | Test R² |
+|---|---|---|---|
+| Linear Regression (scratch) | 0.6892 | 0.7525 | 0.8990 |
+| Decision Tree | 0.5443 | 0.6015 | 0.9193 |
+| Random Forest | 0.4757 | 0.4494 | 0.9397 |
+| **XGBoost** | **0.4683** | **0.4223** | **0.9433** |
 
-The following regression models are trained and evaluated:
+Using 7 real inputs + 3 defaults raises XGBoost's MAE from 0.468 to 0.502.
 
+## Changes in this version
 
+- **Fixed:** `predict_fatigue.py` looked for the model in `results/` instead of `results/model/`.
+- **Fixed:** cross-validation trained on misaligned labels (`y[idx]` instead of `y_train[idx]`),
+  so earlier CV scores from the script were invalid.
+- Added `config.py` so all scripts share one feature list and path layout.
+- Added RMSE to the model results and saved feature importances to CSV.
+- Added input validation, clipping to 1–10, and per-prediction explanations.
+- Added the Streamlit app, tests and `requirements.txt`.
 
-\- Linear Regression implemented from scratch
+## Limitations
 
-\- Decision Tree Regressor
-
-\- Random Forest Regressor
-
-\- XGBoost Regressor
-
-
-
-Models are evaluated using regression performance metrics
-
-such as MAE, MSE, RMSE and R².
-
-
-
-\### Step 5: Model Deployment
-
-
-
-XGBoost is selected for deployment based on its predictive
-
-performance.
-
-
-
-The application uses the following exported files:
-
-
-
-\- `results/model/xgb\_fatigue\_model.json`
-
-\- `results/model/model\_config.json`
-
-
-
-The prediction module accepts seven user-provided features
-
-and populates the remaining three features using median
-
-and mode values calculated from the training dataset.
-
-
-
-The saved model generates predictions without retraining
-
-the regression models.
-
-
-
-\## Project Workflow
-
-
-
-Raw Dataset
-
-→ Data Cleaning and Validation
-
-→ Exploratory Data Analysis
-
-→ Model Training
-
-→ Model Evaluation and Comparison
-
-→ XGBoost Selection
-
-→ Model Export
-
-→ Fatigue Prediction
-
-→ User Interface
-
+The dataset may be synthetic; results show feasibility, not clinical validity. Associations
+are not causes. This tool is not medical advice.
