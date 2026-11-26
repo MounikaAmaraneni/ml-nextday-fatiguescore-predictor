@@ -14,9 +14,12 @@ Install:  pip install numpy pandas scikit-learn xgboost matplotlib
 import os
 import numpy as np
 import pandas as pd
+import matplotlib
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-from sklearn.model_selection import train_test_split
+from sklearn.base import clone
+from sklearn.model_selection import KFold, train_test_split
 from sklearn.preprocessing import StandardScaler
 from sklearn.tree import DecisionTreeRegressor
 from sklearn.ensemble import RandomForestRegressor
@@ -29,42 +32,29 @@ except ImportError:
     HAS_XGB = False
     print("xgboost not installed -> run `pip install xgboost`. Skipping XGBoost.")
 
-RANDOM_STATE = 42
-
-# Identify project root directory
-ROOT_DIR = os.path.dirname(
-    os.path.dirname(os.path.abspath(__file__))
+from config import (
+    BINARY_FEATURES,
+    CLEANED_DATA_PATH as DATA_PATH,
+    FEATURES,
+    IMPUTED_FEATURES,
+    MODEL_DIR as RESULTS_DIR,
+    RANDOM_STATE,
+    TARGET,
+    UI_FEATURES,
 )
-
-# Cleaned dataset path
-DATA_PATH = os.path.join(
-    ROOT_DIR,"data", "cleaned", "sleep_data_cleaned.csv"
-)
-
-# Results directory
-RESULTS_DIR = os.path.join(ROOT_DIR, "results","model")
 
 # Create results directory if it does not exist
 os.makedirs(RESULTS_DIR, exist_ok=True)
+
+if not DATA_PATH.exists():
+    raise FileNotFoundError(
+        f"Cleaned data not found at {DATA_PATH}. Run Src/Feature_engineering.py first."
+    )
 
 
 # ------------------------------------------------------------------
 # 1. Load data
 # ------------------------------------------------------------------
-FEATURES = [
-    "age",
-    "bedtime_phone_minutes",
-    "screen_brightness_pct",
-    "blue_light_filter_active",
-    "caffeine_post_5pm_mg",
-    "physical_activity_min",
-    "sleep_latency_min",
-    "total_sleep_hours",
-    "deep_sleep_pct",
-    "rem_sleep_pct",
-]
-TARGET = "next_day_fatigue_score"
-
 df = pd.read_csv(DATA_PATH)
 df = df[FEATURES + [TARGET]].dropna()
 print(f"Data shape: {df.shape}")
@@ -78,26 +68,8 @@ X_train, X_test, y_train, y_test = train_test_split(
     X, y, test_size=0.2, random_state=RANDOM_STATE
 )
 
-# get feature data from UI through userinput and impute rest of the features with median 
-# for numerical features and mode for binary features.
-UI_FEATURES = [
-    "age",
-    "total_sleep_hours",
-    "bedtime_phone_minutes",
-    "sleep_latency_min",
-    "caffeine_post_5pm_mg",
-    "physical_activity_min",
-    "screen_brightness_pct"
-]
-
-BINARY_FEATURES = {
-    "blue_light_filter_active"
-}
-
-IMPUTED_FEATURES = [
-    f for f in FEATURES
-    if f not in UI_FEATURES
-]
+# UI_FEATURES are entered by the user; IMPUTED_FEATURES are filled with the
+# training median (numeric) or mode (binary). Both lists come from config.py.
 
 # Convert training array into DataFrame
 train_df = pd.DataFrame(
@@ -257,9 +229,11 @@ for name, (model, scaled) in models.items():
         "Model": name,
         "Train MAE": mae(y_train, y_pred_tr),
         "Train MSE": mse(y_train, y_pred_tr),
+        "Train RMSE": np.sqrt(mse(y_train, y_pred_tr)),
         "Train R2": r2(y_train, y_pred_tr),
         "Test MAE": mae(y_test, y_pred_te),
         "Test MSE": mse(y_test, y_pred_te),
+        "Test RMSE": np.sqrt(mse(y_test, y_pred_te)),
         "Test R2": r2(y_test, y_pred_te),
     })
 
@@ -277,8 +251,6 @@ results_df.to_csv(os.path.join(RESULTS_DIR, "model_results.csv"))
 # ------------------------------------------------------------------
 # 5b. 5-fold cross-validation (more reliable model choice than 1 split)
 # ------------------------------------------------------------------
-from sklearn.model_selection import KFold
-
 kf = KFold(n_splits=5, shuffle=True, random_state=RANDOM_STATE)
 cv_rows = []
 for name, (model, scaled) in models.items():
@@ -292,13 +264,15 @@ for name, (model, scaled) in models.items():
         if name == "Linear Regression (scratch)":
             m = LinearRegressionScratch(lr=0.01, n_iters=10000)
         else:
-            from sklearn.base import clone
             m = clone(model)
-        m.fit(Xtr, y[tr_idx])
+        # Labels must come from y_train: tr_idx/va_idx index into X_train,
+        # not into the full dataset.
+        ytr, yva = y_train[tr_idx], y_train[va_idx]
+        m.fit(Xtr, ytr)
         p = m.predict(Xva)
-        fold_r2.append(r2(y[va_idx], p))
-        fold_mae.append(mae(y[va_idx], p))
-        fold_mse.append(mse(y[va_idx], p))
+        fold_r2.append(r2(yva, p))
+        fold_mae.append(mae(yva, p))
+        fold_mse.append(mse(yva, p))
     cv_rows.append({
         "Model": name,
         "CV MAE": np.mean(fold_mae),
@@ -331,6 +305,7 @@ for name, (model, _) in models.items():
 imp = imp.sort_values(imp.columns[-1], ascending=False).round(4)
 print("\nTree-model feature importances:")
 print(imp.to_string())
+imp.to_csv(os.path.join(RESULTS_DIR, "feature_importances.csv"), index_label="feature")
 
 # ------------------------------------------------------------------
 # 6b. XGBoost evaluation with imputed features

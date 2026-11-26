@@ -1,28 +1,18 @@
 import os
 import pandas as pd
 import numpy as np
+import matplotlib
+matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 
-# 1. Project paths
-ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DATA_PATH = os.path.join(ROOT_DIR, 'data', 'raw', 'bedtime_screentime_sleep_debt.csv')
-CLEANED_DIR = os.path.join(ROOT_DIR, 'data', 'cleaned')
-RESULTS_DIR = os.path.join(ROOT_DIR, 'results' ,'feature_engineering')
-TARGET = 'next_day_fatigue_score'
-RANGES = {
-    'age': (0, 120),
-    'bedtime_phone_minutes': (0, 1440),
-    'screen_brightness_pct': (0, 100),
-    'blue_light_filter_active': (0, 1),
-    'caffeine_post_5pm_mg': (0, np.inf),
-    'physical_activity_min': (0, 1440),
-    'sleep_latency_min': (0, 1440),
-    'total_sleep_hours': (0, 24),
-    'deep_sleep_pct': (0, 100),
-    'rem_sleep_pct': (0, 100),
-    TARGET: (1, 10)
-}
-FEATURES = [col for col in RANGES if col != TARGET]
+from config import (
+    CLEANED_DIR,
+    EDA_DIR as RESULTS_DIR,
+    FEATURES,
+    RAW_DATA_PATH as DATA_PATH,
+    TARGET,
+    VALID_RANGES as RANGES,
+)
 
 
 def main():
@@ -30,6 +20,11 @@ def main():
     os.makedirs(RESULTS_DIR, exist_ok=True)
 
     # 2. Load and validate required columns
+    if not DATA_PATH.exists():
+        raise FileNotFoundError(
+            f'Raw dataset not found at {DATA_PATH}. Download it from Kaggle '
+            '(Sleep Debt and Screen Time: Late Night Phone Habits).'
+        )
     df = pd.read_csv(DATA_PATH)
     print('Original shape:', df.shape)
     df.columns = df.columns.str.strip()
