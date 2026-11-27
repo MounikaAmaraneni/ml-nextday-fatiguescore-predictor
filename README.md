@@ -14,18 +14,91 @@ streamlit run app/streamlit_app.py
 ```
 
 The trained model is already in `results/model/`, so the app works without the dataset.
+Open the link Streamlit prints (usually http://localhost:8501).
 
-### Or run it from Jupyter Notebook
+## Run the branch in VS Code
 
-Open `fatigue_predictor.ipynb` and choose **Kernel → Restart & Run All**. It installs any
-missing packages, predicts three example scenarios with charts, gives you sliders to try
-your own values, starts the dashboard (click the link it prints), and runs the tests.
+### One-time setup
+
+1. Install [Python 3.10+](https://www.python.org/downloads/), [Git](https://git-scm.com/downloads)
+   and [VS Code](https://code.visualstudio.com/).
+2. In VS Code, open the **Extensions** panel (`Ctrl+Shift+X`, Mac `Cmd+Shift+X`) and install
+   **Python** (by Microsoft).
+
+### Get the code
+
+3. Open a terminal (Git Bash on Windows, Terminal on Mac) and run:
+
+   ```bash
+   cd ~/Desktop
+   git clone https://github.com/MounikaAmaraneni/ml-nextday-fatiguescore-predictor.git
+   cd ml-nextday-fatiguescore-predictor
+   git checkout streamlit-ui
+   ```
+
+   Already cloned? Just run `git checkout streamlit-ui` and `git pull` inside the folder.
+
+4. In VS Code: **File → Open Folder…** and choose `ml-nextday-fatiguescore-predictor`.
+   (Mac: **File → Open…**.) Click **Yes, I trust the authors** if asked.
+
+### Create a virtual environment and install packages
+
+5. Open the VS Code terminal: **Terminal → New Terminal** (`` Ctrl+` ``).
+6. Create the environment:
+
+   | Windows | Mac |
+   |---|---|
+   | `python -m venv .venv` | `python3 -m venv .venv` |
+
+7. Select it: press `Ctrl+Shift+P` (Mac `Cmd+Shift+P`), type **Python: Select Interpreter**
+   and pick the one marked **('.venv')**.
+8. Close the terminal (trash-can icon) and open a new one (`` Ctrl+` ``). The prompt should now
+   start with `(.venv)`. Then install the packages:
+
+   ```bash
+   pip install -r requirements.txt
+   ```
+
+   If the prompt doesn't show `(.venv)`, activate it manually:
+
+   | Windows (PowerShell) | Windows (Git Bash) | Mac |
+   |---|---|---|
+   | `.venv\Scripts\Activate.ps1` | `source .venv/Scripts/activate` | `source .venv/bin/activate` |
+
+   On Windows, if PowerShell says *"running scripts is disabled"*, run
+   `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`, answer **Y**, and try again.
+
+### Run it
+
+9. **Dashboard:** open the **Run and Debug** panel (`Ctrl+Shift+D`), choose
+   **Run dashboard** and press **F5** (or the green ▶). Or type in the terminal:
+
+   ```bash
+   streamlit run app/streamlit_app.py
+   ```
+
+   Open http://localhost:8501. Stop it with the red ■ button, or `Ctrl+C` in the terminal.
+
+10. **Tests:** choose **Run tests** in the Run and Debug panel, or:
+
+    ```bash
+    python -m pytest -q
+    ```
+
+11. **Single prediction from the terminal:**
+
+    ```bash
+    python Src/predict_fatigue.py --age 25 --sleep 6.5 --phone 90 --latency 25 --caffeine 100 --activity 30 --brightness 70
+    ```
+
+12. **Retrain (needs the Kaggle CSV in `data/raw/`):** choose **Clean data** and then
+    **Train models** in the Run and Debug panel, or run the two scripts in
+    [Full pipeline](#full-pipeline-needs-the-dataset).
 
 ## Project structure
 
 ```text
 ml-nextday-fatiguescore-predictor/
-├── fatigue_predictor.ipynb       # Run everything from Jupyter
 ├── app/
 │   └── streamlit_app.py          # Streamlit dashboard (4 pages)
 ├── Src/
@@ -43,6 +116,7 @@ ml-nextday-fatiguescore-predictor/
 ├── docs/screenshots/
 ├── project report/
 ├── .streamlit/config.toml        # App theme
+├── .vscode/launch.json           # VS Code run buttons (dashboard, tests, training)
 └── requirements.txt
 ```
 
@@ -121,7 +195,7 @@ Using 7 real inputs + 3 defaults raises XGBoost's MAE from 0.468 to 0.502.
 - Added `config.py` so all scripts share one feature list and path layout.
 - Added RMSE to the model results and saved feature importances to CSV.
 - Added input validation, clipping to 1–10, and per-prediction explanations.
-- Added the Streamlit app, tests and `requirements.txt`.
+- Added the Streamlit app, tests, `requirements.txt` and VS Code run configurations.
 
 ## Limitations
 
