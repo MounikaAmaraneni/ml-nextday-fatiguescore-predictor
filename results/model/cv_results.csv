@@ -1,0 +1,4 @@
+Model,CV MAE,CV MSE,CV R2 (mean),CV R2 (std)
+Linear Regression (scratch),0.6761,0.7316,0.8975,0.005
+Decision Tree,0.5483,0.5938,0.9167,0.0053
+Random Forest,0.4836,0.4532,0.9364,0.004

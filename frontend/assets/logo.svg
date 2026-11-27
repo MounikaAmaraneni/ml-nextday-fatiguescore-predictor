@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="220" height="48" viewBox="0 0 220 48" role="img" aria-label="Sleep and fatigue predictor">
+  <path d="M30 6a18 18 0 1 0 12 30A15 15 0 0 1 30 6z" fill="#ECEAFB"/>
+  <text x="52" y="21" font-family="system-ui, sans-serif" font-size="15" font-weight="700" fill="#ECEAFB">Sleep &amp; fatigue</text>
+  <text x="52" y="39" font-family="system-ui, sans-serif" font-size="15" font-weight="700" fill="#ECEAFB">predictor</text>
+</svg>

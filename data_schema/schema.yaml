@@ -1,0 +1,51 @@
+# Columns the pipeline keeps from the raw collection (order = model input order).
+columns:
+  - age: float64
+  - bedtime_phone_minutes: float64
+  - screen_brightness_pct: float64
+  - blue_light_filter_active: float64
+  - caffeine_post_5pm_mg: float64
+  - physical_activity_min: float64
+  - sleep_latency_min: float64
+  - total_sleep_hours: float64
+  - deep_sleep_pct: float64
+  - rem_sleep_pct: float64
+  - next_day_fatigue_score: float64
+
+numerical_columns:
+  - age
+  - bedtime_phone_minutes
+  - screen_brightness_pct
+  - blue_light_filter_active
+  - caffeine_post_5pm_mg
+  - physical_activity_min
+  - sleep_latency_min
+  - total_sleep_hours
+  - deep_sleep_pct
+  - rem_sleep_pct
+  - next_day_fatigue_score
+
+# Features a user supplies to the API / UI. The model is trained on exactly these.
+# (The other columns are still validated, and used for drift checks and EDA.)
+ui_columns:
+  - age
+  - total_sleep_hours
+  - bedtime_phone_minutes
+  - sleep_latency_min
+  - caffeine_post_5pm_mg
+  - physical_activity_min
+  - screen_brightness_pct
+
+# Valid inclusive range per column (null = unbounded). Rows outside are dropped in validation.
+value_ranges:
+  age: [0, 120]
+  bedtime_phone_minutes: [0, 1440]
+  screen_brightness_pct: [0, 100]
+  blue_light_filter_active: [0, 1]
+  caffeine_post_5pm_mg: [0, null]
+  physical_activity_min: [0, 1440]
+  sleep_latency_min: [0, 1440]
+  total_sleep_hours: [0, 24]
+  deep_sleep_pct: [0, 100]
+  rem_sleep_pct: [0, 100]
+  next_day_fatigue_score: [1, 10]

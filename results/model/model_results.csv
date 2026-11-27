@@ -1,0 +1,4 @@
+Model,Train MAE,Train MSE,Train R2,Test MAE,Test MSE,Test R2
+Linear Regression (scratch),0.6752,0.7296,0.8979,0.6892,0.7525,0.899
+Decision Tree,0.44,0.3807,0.9467,0.5443,0.6015,0.9193
+Random Forest,0.2092,0.0897,0.9875,0.4756,0.4491,0.9397
