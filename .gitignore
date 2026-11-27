@@ -19,7 +19,6 @@ conda-meta/
 !.vscode/extensions.json
 
 # Data & trained model artifacts (adjust paths to match your project)
-data/raw/
 data/interim/
 *.csv
 *.parquet
@@ -29,6 +28,10 @@ data/interim/
 *.pt
 *.pth
 *.onnx
+
+# Allow project datasets
+!data/raw/bedtime_screentime_sleep_debt.csv
+!data/cleaned/sleep_data_cleaned.csv
 
 # Environment variables & secrets
 .env
