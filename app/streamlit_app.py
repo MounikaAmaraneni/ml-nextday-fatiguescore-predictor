@@ -64,15 +64,22 @@ st.markdown(
 }}
 [data-testid="stSidebar"] * {{ color: #ECEAFB !important; }}
 [data-testid="stSidebar"] [role="radiogroup"] {{ gap: .2rem; }}
-[data-testid="stSidebar"] [data-testid="stRadioOption"] {{
+/* Nav items. Streamlit's radio markup differs between versions, so these
+   rules only rely on: a <label> per option that holds the text in a
+   stMarkdownContainer, plus a radio <input>. */
+[data-testid="stSidebar"] [role="radiogroup"] label {{
     padding: .6rem .85rem; border-radius: 10px; width: 100%; margin: 0;
     transition: background .15s; cursor: pointer;
 }}
-[data-testid="stSidebar"] [data-testid="stRadioOption"]:hover {{ background: rgba(255,255,255,.08); }}
-[data-testid="stSidebar"] [data-testid="stRadioOption"][data-selected="true"] {{
+[data-testid="stSidebar"] [role="radiogroup"] label:hover {{ background: rgba(255,255,255,.08); }}
+[data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) {{
     background: rgba(255,255,255,.18); font-weight: 600;
 }}
-[data-testid="stSidebar"] [data-testid="stRadioOption"] > div > div:first-child {{ display: none; }}
+/* Hide the radio dot: every element in the option that is not the text
+   and does not contain the text. */
+[data-testid="stSidebar"] [role="radiogroup"] label div:not([data-testid="stMarkdownContainer"]):not(:has([data-testid="stMarkdownContainer"])):not([data-testid="stMarkdownContainer"] *) {{
+    display: none;
+}}
 .brand {{ display:flex; align-items:center; gap:.6rem; margin: .2rem 0 1.4rem 0; }}
 .brand .moon {{ font-size: 2rem; }}
 .brand .name {{ font-size: 1.15rem; font-weight: 700; line-height: 1.2; }}
