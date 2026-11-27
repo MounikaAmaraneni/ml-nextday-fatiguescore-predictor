@@ -1,0 +1,38 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Run dashboard",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "streamlit",
+            "args": ["run", "app/streamlit_app.py"],
+            "cwd": "${workspaceFolder}",
+            "justMyCode": true
+        },
+        {
+            "name": "Run tests",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "pytest",
+            "args": ["-q", "tests"],
+            "cwd": "${workspaceFolder}"
+        },
+        {
+            "name": "Clean data (Feature_engineering.py)",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/Src/Feature_engineering.py",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal"
+        },
+        {
+            "name": "Train models",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/Src/nextday_fatigue_score_prediction_Model.py",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal"
+        }
+    ]
+}

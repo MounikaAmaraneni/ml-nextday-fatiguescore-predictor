@@ -15,10 +15,17 @@ streamlit run app/streamlit_app.py
 
 The trained model is already in `results/model/`, so the app works without the dataset.
 
+### Or run it from Jupyter Notebook
+
+Open `fatigue_predictor.ipynb` and choose **Kernel → Restart & Run All**. It installs any
+missing packages, predicts three example scenarios with charts, gives you sliders to try
+your own values, starts the dashboard (click the link it prints), and runs the tests.
+
 ## Project structure
 
 ```text
 ml-nextday-fatiguescore-predictor/
+├── fatigue_predictor.ipynb       # Run everything from Jupyter
 ├── app/
 │   └── streamlit_app.py          # Streamlit dashboard (4 pages)
 ├── Src/
