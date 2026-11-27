@@ -11,14 +11,8 @@ class Settings(BaseSettings):
     # pymongo connects lazily, so the API still starts (health shows mongodb: false)
     mongodb_uri: str = Field(default="mongodb://localhost:27017")
 
+    # optional MLflow server for the /health check; runs are logged locally to ./mlruns
     mlflow_uri: str = Field(default="")
-
-    # dagshub
-    dagshub_repo_owner: str = Field(default="")
-    dagshub_repo_name: str = Field(default="")
-
-    # aws s3 bucket name
-    training_bucket_name: str = Field(default="")
 
     model_config = SettingsConfigDict(
         env_file=".env", env_file_encoding="utf-8", case_sensitive=False, extra="ignore"

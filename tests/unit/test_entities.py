@@ -20,7 +20,7 @@ def test_artifact_dir_uses_timestamp(pipeline_config):
 
 
 def test_model_dir_matches_where_trainer_saves():
-    """The trainer writes to final_models/; the S3 upload reads this config value."""
+    """The trainer writes to final_models/; this config value must point to the same folder."""
     assert TrainingPipelineConfig().model_dir == Path("final_models")
 
 

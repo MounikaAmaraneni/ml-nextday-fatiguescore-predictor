@@ -1,4 +1,4 @@
-"""Shared fixtures. Nothing here touches the network, MongoDB, DagsHub or AWS."""
+"""Shared fixtures. Nothing here touches the network or MongoDB."""
 
 import json
 from pathlib import Path

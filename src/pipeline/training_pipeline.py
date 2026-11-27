@@ -1,11 +1,9 @@
 import sys
 
-from src.cloud.s3_syncer import S3Sync
 from src.components.data_ingestion import DataIngestion
 from src.components.data_transformation import DataTransformation
 from src.components.data_validation import DataValidation
 from src.components.model_trainer import ModelTrainer
-from src.core.config import get_settings
 from src.entity.artifact_entity import (
     DataIngestionArtifact,
     DataTransformationArtifact,
@@ -22,13 +20,10 @@ from src.entity.config_entity import (
 from src.exception.exceptions import FatiguePredictionException
 from src.logging.logger import logger
 
-settings = get_settings()
-
 
 class TrainingPipeline:
     def __init__(self):
         self.training_pipeline_config = TrainingPipelineConfig()
-        self.s3_sync = S3Sync()
 
     def start_data_ingestion(self) -> DataIngestionArtifact:
         """Initiate the data ingestion component"""
@@ -107,29 +102,6 @@ class TrainingPipeline:
         except Exception as e:
             raise FatiguePredictionException(e, sys)
 
-    def sync_artifact_dir_to_s3(self):
-        """Push artifacts folder to the aws s3 bucket"""
-        try:
-            self.s3_sync.sync_folder_to_s3(
-                folder=self.training_pipeline_config.artifact_dir,
-                bucket=settings.training_bucket_name,
-                prefix=f"artifact/{self.training_pipeline_config.timestamp}",
-            )
-
-        except Exception as e:
-            raise FatiguePredictionException(e, sys)
-
-    def sync_saved_model_dir_to_s3(self):
-        """Push trained model to aws s3 bucket"""
-        try:
-            self.s3_sync.sync_folder_to_s3(
-                folder=self.training_pipeline_config.model_dir,
-                bucket=settings.training_bucket_name,
-                prefix=f"final_model/{self.training_pipeline_config.timestamp}",
-            )
-        except Exception as e:
-            raise FatiguePredictionException(e, sys)
-
     def run_pipeline(self):
         """Run all the pipeline stages"""
         try:
@@ -146,12 +118,6 @@ class TrainingPipeline:
             model_trainer_artifact = self.start_model_trainer(
                 data_transformation_artifact=data_transformation_artifact
             )
-
-            if settings.training_bucket_name:
-                self.sync_artifact_dir_to_s3()
-                self.sync_saved_model_dir_to_s3()
-            else:
-                logger.warning("TRAINING_BUCKET_NAME not set; skipping S3 upload")
 
             return model_trainer_artifact
         except Exception as e:

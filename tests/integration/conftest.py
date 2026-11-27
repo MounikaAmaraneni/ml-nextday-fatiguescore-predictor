@@ -12,8 +12,8 @@ import src.api.routes.train as train_route
 
 @pytest.fixture(autouse=True)
 def never_run_real_training(monkeypatch):
-    """Safety net: the real pipeline reads MongoDB, logs to DagsHub, overwrites
-    final_models/ and uploads to S3. No test may trigger it by accident.
+    """Safety net: the real pipeline reads MongoDB, logs to MLflow and overwrites
+    final_models/. No test may trigger it by accident.
     Tests that need /train override this with their own stub."""
 
     def forbidden():

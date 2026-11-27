@@ -2,7 +2,6 @@ import json
 import sys
 from pathlib import Path
 
-import dagshub
 import mlflow
 import numpy as np
 from scipy.stats import loguniform, randint, uniform
@@ -18,7 +17,6 @@ from src.constants.training_pipeline import (
     MODEL_TRAINER_N_ITER,
     SCHEMA_FILE_PATH,
 )
-from src.core.config import get_settings
 from src.entity.artifact_entity import (
     DataTransformationArtifact,
     ModelTrainerArtifact,
@@ -41,13 +39,6 @@ from src.utils.ml_utils.scratch_models import (
     DecisionTreeRegressorScratch,
     LinearRegressionScratch,
 )
-
-settings = get_settings()
-# Without DagsHub settings MLflow logs to a local ./mlruns folder instead.
-if settings.dagshub_repo_owner and settings.dagshub_repo_name:
-    dagshub.init(
-        repo_owner=settings.dagshub_repo_owner, repo_name=settings.dagshub_repo_name, mlflow=True
-    )
 
 
 class ModelTrainer:

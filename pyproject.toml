@@ -5,9 +5,7 @@ description = "Next-day fatigue score prediction: end-to-end MLOps project"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
-    "boto3>=1.44.7",
     "certifi>=2026.10.23",
-    "dagshub>=0.7.3",
     "evidently>=0.7.23",
     "fastapi>=0.162.7",
     "graphene>=3.4,<4",
@@ -52,7 +50,6 @@ frontend = [
 dev = [
     "ipykernel>=7.4.0",
     "matplotlib>=3.11.2",
-    "moto[s3]>=5.2.6",
     "nbconvert>=7.17.2",
     "nbformat>=5.11.1",
     "pytest>=9.2.0",

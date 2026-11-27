@@ -3,7 +3,7 @@
 ## 1. Create a cluster
 
 1. MongoDB Atlas: create a free cluster and a database user.
-2. **Network Access**: add your IP (and later the EC2 Elastic IP).
+2. **Network Access**: add your IP.
 3. **Connect, Drivers**: copy the URI into `.env` as `MONGODB_URI` (see [.env.example](../.env.example)).
 
 A local MongoDB (`mongodb://localhost:27017`) also works.

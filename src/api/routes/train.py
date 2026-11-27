@@ -10,7 +10,7 @@ router = APIRouter(tags=["train"])
 
 
 def _train_blocking():
-    # Lazy import: model_trainer calls dagshub.init() at import time (network).
+    # Lazy import: the pipeline pulls in mlflow, xgboost and sklearn, so keep API startup light.
     from src.pipeline.training_pipeline import TrainingPipeline
 
     return TrainingPipeline().run_pipeline()

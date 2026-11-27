@@ -1,6 +1,8 @@
 # rest-pred
 End-to-end MLOps project that predicts tomorrow's **fatigue score (1–10)** from last night's sleep and bedtime habits (screen time, caffeine, sleep latency and more).
 
+> **Branch `jsm`: local development version.** MongoDB for the data, MLflow tracking on your machine, and optional Docker for running the API and UI. It has no cloud deployment code (no AWS, S3, DagsHub or CI/CD). The version with those parts is on branch `js`.
+
 ## How it works
 
 ```
@@ -16,7 +18,6 @@ MongoDB ─> Data ingestion ─> Data validation ─> Data transformation ─> M
 | 2. Data validation (schema, value ranges, drift) | [data_validation.py](src/components/data_validation.py) |
 | 3. Data transformation | [data_transformation.py](src/components/data_transformation.py) |
 | 4. Model training (random search + MLflow) | [model_trainer.py](src/components/model_trainer.py) |
-| S3 backup of artifacts and model | [s3_syncer.py](src/cloud/s3_syncer.py) |
 | API (predict, batch, history, train) | [src/api/](src/api/) |
 | Streamlit UI | [frontend/app.py](frontend/app.py) |
 | Notebooks | [notebooks/](notebooks/) |
@@ -25,11 +26,12 @@ Latest run: **XGBoost**, trained on the 7 user inputs, test R² **0.941**, MAE *
 
 ### Status
 
-| Verified here (offline) | Needs your accounts, not yet run |
+| Verified on this branch | Not verified |
 |---|---|
-| Unit, integration (fake MongoDB), S3 (`moto`) and lint tests | MongoDB: `push_data.py` and ingestion from a real cluster |
-| Whole training pipeline, with the local CSV standing in for MongoDB (about 45 s) | MLflow logging to DagsHub |
-| API and batch endpoint with the trained model | S3 upload, Docker image builds, the CI/CD workflow |
+| About 190 offline tests (unit, integration with a fake MongoDB, lint) | Running the Docker containers end to end (the images build) |
+| The full pipeline against MongoDB: 8,500 rows read, validated, 6 models trained, model saved (35 s to about 2.5 min) | Prediction logging into the `predictions` collection from the UI (it writes to your database) |
+| API, batch endpoint and model report with the trained model | |
+| All 7 UI pages render without errors | |
 
 ## Quick start
 
@@ -62,9 +64,7 @@ Copy [.env.example](.env.example) to `.env` and fill it in. Never commit `.env`.
 | Variable | Needed for | If empty |
 |---|---|---|
 | `MONGODB_URI` (+ `MONGODB_USERNAME`, `MONGODB_PASSWORD`) | push_data, ingestion, prediction log | API starts, but `/health` shows `mongodb: false` and the pipeline cannot ingest |
-| `MLFLOW_URI` | `/health` MLflow check | `/health` shows `mlflow: false` |
-| `DAGSHUB_REPO_OWNER`, `DAGSHUB_REPO_NAME` | MLflow runs on DagsHub | runs are logged to a local `./mlruns` |
-| `TRAINING_BUCKET_NAME` | S3 upload after training | upload is skipped with a warning |
+| `MLFLOW_URI` (optional) | `/health` MLflow check only | `/health` shows `mlflow: false`; training still logs locally |
 
 ### MongoDB
 
@@ -74,19 +74,15 @@ Copy [.env.example](.env.example) to `.env` and fill it in. Never commit `.env`.
 
 More: [docs/mongodb_setup.md](docs/mongodb_setup.md).
 
-### MLflow on DagsHub
+### MLflow (local tracking)
 
-Create a DagsHub repo, then set `DAGSHUB_REPO_OWNER`, `DAGSHUB_REPO_NAME` and `MLFLOW_URI` (`https://dagshub.com/<owner>/<repo>.mlflow`). The first run opens a browser login for DagsHub. Each training run logs the best model's MAE, RMSE and R² and registers it as `production_model`.
-
-### AWS S3 (artifact backup)
+Each training run logs the best model's MAE, RMSE and R² and registers the model as `production_model`. With no tracking server configured, MLflow stores this in a local SQLite file, `mlflow.db`, in the project root, with model files under `mlruns/` (both gitignored). Browse the runs with:
 
 ```bash
-aws configure       # access key, secret, region (same region as the bucket)
+uv run mlflow ui --backend-store-uri sqlite:///mlflow.db    # then open http://localhost:5000
 ```
 
-The access key belongs to an IAM user with an S3 policy attached from the dashboard (no inline policy). Which policy to attach: [docs/aws_deployment.md](docs/aws_deployment.md), Step 3b.
-
-Create a bucket and set `TRAINING_BUCKET_NAME`. After each run the pipeline uploads `Artifacts/<ts>/` to `s3://<bucket>/artifact/<ts>/` and `final_models/` to `s3://<bucket>/final_model/<ts>/`. The EC2 server uses its instance role, so no keys are stored there.
+`MLFLOW_URI` is optional and only used by the `/health` check; it does not change where training logs.
 
 ## Run the pipeline
 
@@ -94,13 +90,14 @@ Create a bucket and set `TRAINING_BUCKET_NAME`. After each run the pipeline uplo
 uv run python main.py
 ```
 
+It reads the data from MongoDB (not from the CSV), so run `push_data.py` once first (re-running it inserts duplicates). A run takes about 35 seconds to 2.5 minutes; most of the difference is the XGBoost search.
+
 ### What each stage does
 
 1. **Ingestion:** reads the `SleepData` collection, keeps the 11 schema columns, saves a feature store CSV and an 80/20 train/test split.
 2. **Validation:** checks the column count, drops invalid rows (out of range, duplicates, deep + REM sleep > 100%), and runs an Evidently drift check (train vs test, Wasserstein distance). Fails if a critical column (`total_sleep_hours`, `sleep_latency_min`) drifts or >= 30% of columns drift. See [docs/data_drift_evidently.md](docs/data_drift_evidently.md).
 3. **Transformation:** keeps the 7 user-supplied features (`ui_columns`), fits a `KNNImputer` on train (a safety net; the data has no gaps), saves `.npy` arrays and `final_models/preprocessor.pkl`.
-4. **Model training:** randomized search (20 samples per model, 3-fold CV) over Random Forest, XGBoost, Gradient Boosting, AdaBoost and two models written from scratch with NumPy (Linear Regression, Decision Tree; see [scratch_models.py](src/utils/ml_utils/scratch_models.py), they follow the scikit-learn API); picks the best test R². Refuses a model below R² 0.6 and warns on a train/test gap above 0.05. Logs to MLflow and saves `final_models/model.pkl`.
-5. **S3 sync** (if a bucket is set).
+4. **Model training:** randomized search (20 samples per model, 3-fold CV) over Random Forest, XGBoost, Gradient Boosting, AdaBoost and two models written from scratch with NumPy (Linear Regression, Decision Tree; see [scratch_models.py](src/utils/ml_utils/scratch_models.py), they follow the scikit-learn API); picks the best test R². Refuses a model below R² 0.6 and warns on a train/test gap above 0.05. Logs to MLflow and saves `final_models/model.pkl` and `final_models/metrics.json`.
 
 Outputs land in `Artifacts/<timestamp>/` (gitignored).
 
@@ -144,20 +141,23 @@ All in [notebook 04](notebooks/04_eda_feature_engineering.ipynb):
 docker compose -f docker-compose.local.yml up --build    # API :8000 + UI :8501, live code reload
 ```
 
+The first build takes about a minute. Things to know:
+
+- Ports **8000** and **8501** must be free. Stop any local `uvicorn` or `streamlit` first, or change the left-hand port in `docker-compose.local.yml`.
+- The backend container reads your `.env`, so the Predict page writes to the `predictions` collection in MongoDB.
+- The CSV is not inside the image, so training from the container (`POST /train`) needs the data to be in MongoDB.
+
 Explained in [docs/docker_compose.md](docs/docker_compose.md) and [docs/docker_images.md](docs/docker_images.md).
-
-## Deploy to AWS (Free Tier)
-
-Push to `main` and [cicd.yaml](.github/workflows/cicd.yaml) runs lint + tests, builds both images, pushes them to ECR, and deploys on an EC2 self-hosted runner. The server never trains: it downloads the newest model from S3 with [scripts/fetch_latest_model.sh](scripts/fetch_latest_model.sh). One-time setup (ECR, IAM, EC2, secrets): [docs/aws_deployment.md](docs/aws_deployment.md). Workflow walkthrough: [docs/cicd_explained.md](docs/cicd_explained.md).
 
 ## API and UI
 
 | Endpoint | What it does |
 |---|---|
 | `GET /health` | MongoDB, MLflow and model status (checked in parallel) |
-| `POST /predict` | JSON `{"records":[{7 inputs}]}` returns `next_day_fatigue_score` per record and logs to MongoDB |
+| `POST /predict` | JSON `{"records":[{7 inputs}]}` returns `next_day_fatigue_score` per record and logs to MongoDB (add `?log=false` to skip the log) |
 | `GET /predictions?limit=&skip=` | Logged prediction history, newest first |
 | `POST /batch/predict` | Upload a CSV, get back the same rows plus `prediction` |
+| `GET /model/info` | Report on the trained model: test metrics, comparison of all models, typical input values (used by the UI's Insights and About pages) |
 | `POST /train`, `GET /train/status` | Run the full pipeline in the background, then hot-reload the model |
 
 Use **one** uvicorn worker (training status is kept in memory). Set `API_URL` if the UI should call a different API address. Details: [docs/fastapi_backend.md](docs/fastapi_backend.md).
@@ -165,7 +165,7 @@ Use **one** uvicorn worker (training status is kept in memory). Set `API_URL` if
 ## Tests
 
 ```bash
-uv run pytest -q                                  # unit + integration + lint, offline
+uv run pytest -q                                  # about 190 tests: unit + integration + lint, no MongoDB needed
 uv run ruff check src frontend tests main.py push_data.py
 ```
 
@@ -191,7 +191,6 @@ Notebooks run from the repo root or from `notebooks/` and read the local CSV, so
 rest-pred/
 ├── src/
 │   ├── api/                 # FastAPI app and routes
-│   ├── cloud/               # S3 sync
 │   ├── components/          # ingestion, validation, transformation, trainer
 │   ├── constants/           # pipeline constants
 │   ├── core/                # settings from .env
@@ -201,13 +200,12 @@ rest-pred/
 │   ├── pipeline/            # training and batch pipelines
 │   └── utils/               # IO, model search, metrics, FatigueModel, scratch models
 ├── frontend/                # Streamlit UI + Dockerfile
-├── tests/                   # unit, integration, lint, S3
+├── tests/                   # unit, integration, lint
 ├── data_schema/schema.yaml  # columns, UI inputs, value ranges
 ├── notebooks/
 ├── docs/
-├── scripts/                 # original standalone scripts + fetch_latest_model.sh
-├── .github/workflows/cicd.yaml
-├── Dockerfile, docker-compose.yml, docker-compose.local.yml
+├── scripts/                 # original standalone scripts
+├── Dockerfile, docker-compose.local.yml
 ├── main.py, push_data.py
 └── .env.example
 ```
@@ -223,8 +221,10 @@ rest-pred/
 | Validation fails | Open `Artifacts/<ts>/data_validation/drift_report/report.html` |
 | Batch upload returns 422 `unknown=[...]` | The CSV may only contain the 7 input columns (plus an optional `next_day_fatigue_score`, which is ignored). Drop `user_id`, `deep_sleep_pct` and the other columns |
 | Mongo timeouts | Check `MONGODB_URI` and Atlas Network Access |
+| Docker: `ports are not available ... 8000` | Another process holds the port, usually a local `uvicorn --reload`. Stop it, or change the left number in the port mapping, for example `"127.0.0.1:8001:8000"` |
+| `/health` shows `mlflow: false` | Expected unless `MLFLOW_URI` points at an MLflow server. Training logs locally either way |
 | Pandas install conflict | Keep `pandas<3`; Evidently needs it |
 
 ## Docs
 
-[mongodb_setup](docs/mongodb_setup.md) · [data_drift_evidently](docs/data_drift_evidently.md) · [fastapi_backend](docs/fastapi_backend.md) · [testing](docs/testing.md) · [logger](docs/logger.md) · [docker_compose](docs/docker_compose.md) · [docker_images](docs/docker_images.md) · [cicd_explained](docs/cicd_explained.md) · [aws_deployment](docs/aws_deployment.md) · [Project_Review](docs/Project_Review.md)
+[mongodb_setup](docs/mongodb_setup.md) · [data_drift_evidently](docs/data_drift_evidently.md) · [fastapi_backend](docs/fastapi_backend.md) · [testing](docs/testing.md) · [logger](docs/logger.md) · [docker_compose](docs/docker_compose.md) · [docker_images](docs/docker_images.md) · [Project_Review](docs/Project_Review.md)

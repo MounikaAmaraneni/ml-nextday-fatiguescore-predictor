@@ -1,20 +1,16 @@
 # Local development stack.
-#   docker compose up --build     backend + frontend (MongoDB is the cloud URI in .env)
+#   docker compose -f docker-compose.local.yml up --build     backend + frontend (MongoDB URI comes from .env)
 services:
   backend:
     build: .
     ports:
       - "127.0.0.1:8000:8000"   # loopback only: not reachable from other machines
-    env_file: .env                      # MONGODB_URI, DAGSHUB_*, MLFLOW_URI, TRAINING_BUCKET_NAME ...
-    environment:
-      AWS_SHARED_CREDENTIALS_FILE: /home/app/.aws/credentials   # for the S3 upload after /train
-      AWS_CONFIG_FILE: /home/app/.aws/config
+    env_file: .env                      # MONGODB_URI, MLFLOW_URI ...
     volumes:
       - ./src:/app/src                  # live code: edits reload the server
       - ./final_models:/app/final_models
       - ./Artifacts:/app/Artifacts
       - ./logs:/app/logs
-      - ${HOME}/.aws:/home/app/.aws:ro  # your `aws configure` credentials, read-only
     # --reload restarts on code change. Fine for dev; one worker only.
     command: ["uvicorn", "src.api.main:app", "--host", "0.0.0.0", "--port", "8000",
               "--reload", "--reload-dir", "src"]
