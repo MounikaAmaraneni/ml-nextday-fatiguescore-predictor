@@ -154,10 +154,10 @@ sequenceDiagram
     S-->>J: The two values (hidden in logs)
     J->>A: Request signed with that key
     A->>A: Check the key, then the policy attached to the user
-    A-->>J: Allowed only: log in to ECR and push to the two repositories
+    A-->>J: Allowed only: ECR actions (log in, push and pull images)
 ```
 
-The safety net is the **policy attached directly to that user**: it only allows pushing images to the two ECR repositories. Even if the key leaked, it could not touch EC2, S3 or anything else. Treat the key like a password: keep it only in GitHub secrets, rotate it about every 90 days, and delete it if you suspect a leak.
+The safety net is the **AWS-managed policy attached directly to that user** (`AmazonEC2ContainerRegistryPowerUser`): it only covers ECR, so even if the key leaked it could not touch EC2, S3 or anything else. It could still push images to any ECR repository in the account. Treat the key like a password: keep it only in GitHub secrets, rotate it about every 90 days, and delete it if you suspect a leak.
 
 ### 6.3 Log in to ECR
 ```yaml
@@ -289,7 +289,7 @@ Only the build job uses an access key. The deploy job runs on your server and us
 | Choice | Protects against |
 |---|---|
 | Actions pinned to commit SHAs | A tag being moved to malicious code |
-| A tiny policy on the IAM user (push to two repos only) | A leaked access key being used for anything else |
+| An ECR-only AWS policy on the IAM user (no EC2, S3 or IAM) | A leaked access key being used for anything outside ECR |
 | `permissions: contents: read` by default | A job doing more than it needs |
 | `persist-credentials: false` | The GitHub token lingering on the machine |
 | Values passed through `env:` | Script injection through secrets or other inputs |
@@ -307,7 +307,7 @@ On GitHub: **Actions** tab, click a run, click a job, click a step to see its lo
 | Lint code | A style problem. Run `uv run ruff check <paths> --fix` locally |
 | Run tests | A test broke. Run `uv run pytest -x -q` locally |
 | Configure AWS credentials | The two key secrets are wrong or have stray spaces, or the key was deactivated or deleted |
-| Login to Amazon ECR / push | The `ecr-push-rest-pred` policy is not attached to the user, or a repository name differs from the secret |
+| Login to Amazon ECR / push | `AmazonEC2ContainerRegistryPowerUser` is not attached to the user, or a repository name differs from the secret |
 | Job waits forever "Waiting for a runner" | The runner on EC2 is offline: `sudo ./svc.sh status` in the runner folder |
 | Missing `/opt/rest-pred/.env` | Create it on the server (see [aws_deployment.md](aws_deployment.md)) |
 | Wait for the API to be healthy | The app crashed. Read the logs printed by Step 6 (Mongo access list, bad `.env` values, out of memory) |

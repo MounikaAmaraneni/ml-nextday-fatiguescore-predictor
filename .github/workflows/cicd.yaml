@@ -57,7 +57,7 @@ jobs:
         with:
           persist-credentials: false
 
-      # Access key of the IAM user "github-actions-ecr-push" (only allowed to push to the two ECR repos).
+      # Access key of the IAM user "github-actions-ecr-push" (only has the AmazonEC2ContainerRegistryPowerUser policy: ECR actions, nothing else).
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
         with:

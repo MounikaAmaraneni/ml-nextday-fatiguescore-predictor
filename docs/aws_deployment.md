@@ -28,7 +28,7 @@ flowchart LR
 | Piece | What it is for |
 |---|---|
 | **ECR** (Elastic Container Registry) | A private storage place for Docker images. One repository per image |
-| **IAM user** | The identity GitHub uses to push images to ECR. Its access key is stored in GitHub secrets, and the permissions come from a policy attached directly to the user |
+| **IAM user** | The identity GitHub uses to push images to ECR. Its access key is stored in GitHub secrets, and the permissions come from an AWS-managed policy attached directly to the user |
 | **EC2** | The server (a rented computer) that runs the containers |
 | **Instance role** | Gives the EC2 server its own permissions (pull from ECR, read the model from S3). No keys on the server |
 | **Self-hosted runner** | A small program on the EC2 that lets GitHub run the deploy step on that server |
@@ -84,111 +84,47 @@ Tick each box as you go.
 - [ ] Repeat with the name `rest-pred-frontend`.
 - [ ] **Recommended on the Free Plan:** open each repository, **Lifecycle policies**, **Create rule**: rule priority 1, image status **Any**, match criteria **Image count more than** `3`, action **expire**. This keeps ECR storage (and cost) small.
 
-### Step 2. Create an IAM user for GitHub (attach policies directly)
-GitHub needs an AWS identity to push images. We create one **IAM user** and give it permissions by **attaching a policy directly** to it.
+### Step 2. Create an IAM user for GitHub (attach an AWS policy directly)
+GitHub needs an AWS identity to push images. We create one **IAM user** and give it permissions by **attaching an AWS-managed policy directly** to it. You do not create any policy, inline or otherwise: you tick one from the list.
 
-**2a. Create the policy**
-This is a standalone policy that you attach to the user in 2b. It is not an inline policy.
-
-- [ ] Console, **IAM**, **Policies**, **Create policy**, **JSON** tab, paste the policy below, **Next**.
-- [ ] Name it `ecr-push-rest-pred`, **Create policy**.
-```json
-{
-  "Version": "2012-10-17",
-  "Statement": [
-    {
-      "Sid": "LoginToEcr",
-      "Effect": "Allow",
-      "Action": "ecr:GetAuthorizationToken",
-      "Resource": "*"
-    },
-    {
-      "Sid": "PushToTheTwoRepositories",
-      "Effect": "Allow",
-      "Action": [
-        "ecr:BatchCheckLayerAvailability",
-        "ecr:InitiateLayerUpload",
-        "ecr:UploadLayerPart",
-        "ecr:CompleteLayerUpload",
-        "ecr:PutImage",
-        "ecr:BatchGetImage",
-        "ecr:GetDownloadUrlForLayer"
-      ],
-      "Resource": [
-        "arn:aws:ecr:<REGION>:<ACCOUNT_ID>:repository/rest-pred-backend",
-        "arn:aws:ecr:<REGION>:<ACCOUNT_ID>:repository/rest-pred-frontend"
-      ]
-    }
-  ]
-}
-```
-It lets the user log in to ECR and push images to **only the two repositories** you created, and nothing else. `ecr:BatchGetImage` and `ecr:GetDownloadUrlForLayer` look like "read" permissions, but `docker push` needs them: it asks ECR whether an image or layer already exists before and after uploading. Without them the push ends with `unexpected status from HEAD request ... 403 Forbidden`.
-
-**2b. Create the user**
+**2a. Create the user and attach the policy**
 - [ ] IAM, **Users**, **Create user**. User name: `github-actions-ecr-push`.
 - [ ] Leave **Provide user access to the AWS Management Console** **unticked** (this user is for GitHub only, it never logs in to the console). **Next**.
 - [ ] Permissions options: choose **Attach policies directly**.
-- [ ] In the list, search for `ecr-push-rest-pred` and tick it. **Next**, then **Create user**.
+- [ ] In the list, search for `AmazonEC2ContainerRegistryPowerUser` and tick it. **Next**, then **Create user**.
 
-*Quicker but broader:* instead of your own policy, tick the AWS-managed policy `AmazonEC2ContainerRegistryPowerUser`. It works, but it covers every ECR repository in the account.
+`AmazonEC2ContainerRegistryPowerUser` lets the user log in to ECR and push and pull images. It cannot touch EC2, S3, IAM or anything else, but it covers **every** ECR repository in the account, not only your two. `docker push` needs the "read" permissions in it (`ecr:BatchGetImage`, `ecr:GetDownloadUrlForLayer`) because it asks ECR whether an image or layer already exists. A policy without them ends the push with `unexpected status from HEAD request ... 403 Forbidden`.
 
-**2c. Create the access key**
+**2b. Create the access key**
 - [ ] Open the user, tab **Security credentials**, **Create access key**.
 - [ ] Use case: **Third-party service** (or **Application running outside AWS**), tick the confirmation box, **Next**, **Create access key**.
 - [ ] **Copy the Access key ID and the Secret access key now.** The secret is shown only once. You paste both into GitHub in Section 4. Do not keep them in any other place, and do not commit them.
 
 **Keep this key safe**
-- It is a long-lived password. Anyone who has it can push images to your two repositories, which is why the policy is so small.
+- It is a long-lived password. Anyone who has it can push images to every ECR repository in the account, because the AWS-managed policy is not limited to your two repositories. Keep other projects' repositories in a different account if that matters.
 - GitHub stores secrets encrypted and hides them in logs, but any workflow that someone with write access to the repository adds can use them. Keep repository write access limited.
 - Rotate it about every 90 days (create a new key, update the GitHub secrets, delete the old key). If it ever leaks: IAM, the user, **Security credentials**, **Deactivate**, then **Delete**.
 - The **Last used** column on that page shows when the key was used, which is a quick way to spot a key you forgot about.
 - Later, you can swap to short-lived credentials (OIDC) so no key is stored at all. See the last section.
 
-### Step 3. Create the EC2 server's own role (attached policies)
-The server has two jobs: pull the two images from ECR, and download the newest model from S3. Give it a role and **attach existing policies from the list**. You do not paste or create any inline policy.
+### Step 3. Create the EC2 server's own role (attach AWS policies)
+The server has two jobs: pull the two images from ECR, and download the newest model from S3. Give it a role and **attach existing AWS-managed policies from the list**. You do not create any policy.
 
 - [ ] IAM, **Roles**, **Create role**, trusted entity **AWS service**, use case **EC2**. **Next**.
 - [ ] On **Add permissions**, search for each of these and tick it:
-  - `AmazonEC2ContainerRegistryReadOnly` (AWS managed): log in to ECR and pull images.
-  - `AmazonS3ReadOnlyAccess` (AWS managed): list and download from S3.
+  - `AmazonEC2ContainerRegistryReadOnly`: log in to ECR and pull images.
+  - `AmazonS3ReadOnlyAccess`: list and download from S3.
 - [ ] **Next**, name it `rest-pred-ec2-role`, **Create role**.
 
-Both are AWS-managed, so there is no JSON to write and AWS keeps them up to date. The trade-off is scope: they are read-only, but they cover **every** ECR repository and **every** S3 bucket in the account. The server never trains and only downloads, so read-only is enough.
+AWS keeps both policies up to date, so there is no JSON to write. The trade-off is scope: they are read-only, but they cover **every** ECR repository and **every** S3 bucket in the account. The server never trains and only downloads, so read-only is enough.
 
-**Tighter option (S3 limited to your one bucket).** Instead of `AmazonS3ReadOnlyAccess`, create one **customer-managed policy** and attach it. It is still an attached policy, not an inline one:
-
-- [ ] IAM, **Policies**, **Create policy**, **JSON** tab, paste the policy below, **Next**. Name it `rest-pred-s3-training-bucket`, **Create policy**.
-- [ ] Open the role, **Add permissions**, **Attach policies**, tick `rest-pred-s3-training-bucket`.
-
-```json
-{
-  "Version": "2012-10-17",
-  "Statement": [
-    {
-      "Sid": "ListTrainingBucket",
-      "Effect": "Allow",
-      "Action": "s3:ListBucket",
-      "Resource": "arn:aws:s3:::<TRAINING_BUCKET_NAME>"
-    },
-    {
-      "Sid": "ReadWriteTrainingObjects",
-      "Effect": "Allow",
-      "Action": ["s3:GetObject", "s3:PutObject"],
-      "Resource": "arn:aws:s3:::<TRAINING_BUCKET_NAME>/*"
-    }
-  ]
-}
-```
-
-`<TRAINING_BUCKET_NAME>` is the bucket in your `.env` (the one the training pipeline uploads to). This policy also allows uploads, which the server only needs if you ever train on it (the upload after `POST /train` fails with `AccessDenied` under the read-only policy).
+If you ever train on the server, its upload after `POST /train` fails with `AccessDenied` under `AmazonS3ReadOnlyAccess`. In that case open the role, **Add permissions**, **Attach policies**, and also tick `AmazonS3FullAccess`.
 
 ### Step 3b. Permissions for your own machine (S3 upload after training)
 When you train on your computer, the pipeline uploads `Artifacts/` and `final_models/` to S3 with the keys from `aws configure`. Those keys belong to an IAM user that needs write access to the bucket.
 
 - [ ] IAM, **Users**, **Create user**. User name: `rest-pred-trainer`. Leave console access **unticked**. **Next**.
-- [ ] Permissions options: **Attach policies directly**, then tick one of:
-  - `AmazonS3FullAccess` (AWS managed, simplest, covers every bucket in the account), or
-  - `rest-pred-s3-training-bucket` (the customer-managed policy from Step 3, limited to your bucket).
+- [ ] Permissions options: **Attach policies directly**, then search for `AmazonS3FullAccess` and tick it. It covers every bucket in the account.
 - [ ] **Next**, **Create user**. Open the user, **Security credentials**, **Create access key**, use case **Command Line Interface (CLI)**, and run `aws configure` with the key and your bucket's region.
 
 ### Step 4. Launch the EC2 server
@@ -355,8 +291,8 @@ GitHub, repository, **Settings**, **Secrets and variables**, **Actions**, **New 
 | Secret | Value |
 |---|---|
 | `AWS_REGION` | `<REGION>` |
-| `AWS_ACCESS_KEY_ID` | the Access key ID from Step 2c |
-| `AWS_SECRET_ACCESS_KEY` | the Secret access key from Step 2c |
+| `AWS_ACCESS_KEY_ID` | the Access key ID from Step 2b |
+| `AWS_SECRET_ACCESS_KEY` | the Secret access key from Step 2b |
 | `ECR_REPOSITORY_NAME` | `rest-pred-backend` |
 | `ECR_FRONTEND_REPOSITORY_NAME` | `rest-pred-frontend` |
 
@@ -401,9 +337,9 @@ export ECR_FRONTEND_REPOSITORY=rest-pred-frontend
 
 | Problem | Likely cause and fix |
 |---|---|
-| Build job, at the end of `docker push`: `unexpected status from HEAD request to .../manifests/sha256:... 403 Forbidden` | The `ecr-push-rest-pred` policy lacks `ecr:BatchGetImage` (and `ecr:GetDownloadUrlForLayer`). Add them (Step 2a), save, and re-run. Also check the repository ARNs in the policy have the right region, account and names |
+| Build job, at the end of `docker push`: `unexpected status from HEAD request to .../manifests/sha256:... 403 Forbidden` | The user `github-actions-ecr-push` does not have `AmazonEC2ContainerRegistryPowerUser` attached. A read-only ECR policy also fails here. Attach it (Step 2a) and re-run |
 | Build job: `The security token included in the request is invalid` / `SignatureDoesNotMatch` / `Credentials could not be loaded` | The two GitHub secrets are wrong, have a stray space or line break, or the key was deactivated or deleted. Create a new key and update both secrets |
-| Build job: `denied: User ... is not authorized to perform: ecr:...` | The `ecr-push` policy is missing, or its repository ARNs have the wrong region or account |
+| Build job: `denied: User ... is not authorized to perform: ecr:...` | No ECR policy is attached to the user `github-actions-ecr-push`, or the secrets point at a different account or region |
 | Build job: `name unknown: repository ... does not exist` | The repository name differs from the secret. Names are case-sensitive |
 | Deploy job stays "Waiting for a runner" | The runner is offline. On the server: `sudo ./svc.sh status`, then `start` |
 | `config.sh`: `Must not run with sudo` | Run `./config.sh` as the normal user, without `sudo` (only `svc.sh` and `installdependencies.sh` use `sudo`) |
@@ -415,7 +351,7 @@ export ECR_FRONTEND_REPOSITORY=rest-pred-frontend
 | Deploy: `permission denied` on the Docker socket | The runner user is not in the `docker` group: `sudo usermod -aG docker $USER`, then restart the runner service |
 | Health check fails; logs show Mongo timeouts | The Elastic IP is not in Atlas Network Access, or `MONGODB_URI` is wrong |
 | `NoCredentialsError` when training uploads to S3 | Metadata hop limit is still 1 (Step 4), or the instance profile is missing |
-| S3 `AccessDenied` | No S3 policy is attached to the role or user. With the bucket-only policy, `<TRAINING_BUCKET_NAME>` in the policy differs from the one in `.env`. A read-only policy also blocks uploads |
+| S3 `AccessDenied` | No S3 policy is attached to the role or user. A read-only policy (`AmazonS3ReadOnlyAccess`) also blocks uploads |
 | UI does not load in the browser | Security group lacks port 8501 from your current IP (your IP changes), or the Elastic IP is not attached |
 | Containers killed or very slow, `Killed` in the logs | Out of memory. Check `free -h` and `docker stats`. Confirm the 2 GB swap is on, or use a bigger type |
 | Deploy log says `WARNING: no model under s3://...` | Nothing has been uploaded yet. Train locally (the pipeline uploads to S3), then re-run the workflow |
@@ -430,7 +366,7 @@ What costs money (against your credits) while this runs: the EC2 instance, its d
 1. EC2, select the instance, **Instance state**, **Terminate instance** (this also deletes its disk).
 2. EC2, **Elastic IPs**, **Release Elastic IP address**.
 3. ECR, delete both repositories.
-4. IAM, delete the user `github-actions-ecr-push` (delete its access key first), the user `rest-pred-trainer`, the role `rest-pred-ec2-role`, and the policies `ecr-push-rest-pred` and `rest-pred-s3-training-bucket` (these are free, but tidy; detach a policy from its user or role before deleting it).
+4. IAM, delete the user `github-actions-ecr-push` (delete its access key first), the user `rest-pred-trainer` and the role `rest-pred-ec2-role` (these are free, but tidy). The AWS-managed policies stay in AWS; deleting the user or role just detaches them.
 5. Atlas, remove the EC2's IP from Network Access.
 6. GitHub, repository **Settings, Actions, Runners**, remove the runner.
 
@@ -440,5 +376,6 @@ To only **pause** compute, stop the instance. The disk (and an attached Elastic 
 
 - **HTTPS and a login.** The UI is plain HTTP with no password. Limiting port 8501 to your own IP is a stopgap. For real users, put an Application Load Balancer with an ACM certificate in front, and add authentication.
 - **Short-lived credentials (OIDC).** Today GitHub uses a long-lived access key. GitHub Actions can instead prove its identity to AWS with OIDC and receive temporary credentials, so no key is stored. It needs an IAM identity provider and a role, and one line changed in `cicd.yaml` (`role-to-assume`). Worth doing once the setup works.
+- **Tighter permissions.** The AWS-managed policies are broader than this project needs (every ECR repository, every S3 bucket). When you are ready, replace them with one policy limited to your two repositories and your bucket, attached to the same user and role.
 - **Dependabot.** The actions are pinned to commit SHAs. Add `.github/dependabot.yml` with the `github-actions` ecosystem so the pins get update pull requests.
 - **Separate staging.** Deploys currently go straight to the one server.
