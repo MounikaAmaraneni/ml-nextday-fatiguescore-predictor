@@ -231,7 +231,7 @@ data
 docs/Project_Review.md 
 
 # claude (CLAUDE.md and .claude/ are shared; only local overrides ignored)
-.claude/settings.local.json
+.claude
 CLAUDE.local.md
 
 # graphify
@@ -253,3 +253,5 @@ skills-lock.json
 
 # streamlit 
 .streamlit
+CLAUDE.md
+.claude/
