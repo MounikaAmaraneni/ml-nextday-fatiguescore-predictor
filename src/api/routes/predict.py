@@ -8,7 +8,7 @@ from src.api.schemas import Prediction, PredictRequest, PredictResponse
 from src.constants.training_pipeline import TARGET_MAX, TARGET_MIN
 from src.logging.logger import logger
 from src.pipeline.batch_pipeline import to_model_frame
-from src.utils.ml_utils.estimator import FatigueModel
+from src.utils.ml_utils.estimator import FatigueModel, prediction_bounds
 
 router = APIRouter(tags=["predict"])
 
@@ -33,7 +33,8 @@ async def predict(
 ):
     model: FatigueModel | None = request.app.state.model
     if model is None:
-        raise HTTPException(503, "Model not loaded. Train first via POST /train.")
+        reason = getattr(request.app.state, "model_error", None)
+        raise HTTPException(503, reason or "Model not loaded. Train first via POST /train.")
 
     ui_columns: list[str] = request.app.state.ui_columns
     expected = set(ui_columns)
@@ -48,4 +49,12 @@ async def predict(
 
     if log:
         background.add_task(_log_predictions, request.app, body.records, preds)  # non-blocking
-    return PredictResponse(predictions=[Prediction(next_day_fatigue_score=p) for p in preds])
+    bounds = prediction_bounds(preds, getattr(model, "interval_95", None))
+    if bounds is None:
+        return PredictResponse(predictions=[Prediction(next_day_fatigue_score=p) for p in preds])
+    return PredictResponse(
+        predictions=[
+            Prediction(next_day_fatigue_score=p, low=round(float(lo), 2), high=round(float(hi), 2))
+            for p, lo, hi in zip(preds, *bounds)
+        ]
+    )

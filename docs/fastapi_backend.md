@@ -20,11 +20,11 @@ Streamlit UI (frontend/app.py) ──HTTP──> FastAPI (src/api) ──> Fatig
 
 ## 3. Startup: the lifespan
 
-On start the app stores on `app.state`: settings, an `AsyncMongoClient`, the `predictions` collection, `ui_columns` and `feature_columns` (both the 7 model inputs) from schema.yaml, the model (or `None`), a lock, and a `TrainingStatus`.
+On start the app stores on `app.state`: settings, an `AsyncMongoClient`, the `predictions` collection, `ui_columns` and `feature_columns` (both the 8 user inputs) from schema.yaml, the model (or `None`), a lock, and a `TrainingStatus`.
 
-## 4. Seven inputs
+## 4. Eight inputs
 
-The model is trained on the 7 features in `ui_columns` (schema.yaml), the same ones the API receives, so nothing is imputed at serving time. `to_model_frame` only reorders each record into the training column order. `app.state.feature_columns` and `app.state.ui_columns` are the same list.
+The API receives the 8 features in `ui_columns` (schema.yaml): total sleep hours, bedtime phone minutes, sleep latency, caffeine after 5 pm, screen brightness, blue-light filter, deep sleep % and morning alarm snoozes, all known by the time the user wakes up. Age, physical activity and REM % are not inputs: dropping them leaves error unchanged. The saved preprocessor turns alarm snoozes into `snoozes_per_sleep_hour` and drops the raw count, which is collinear with it (`src/utils/ml_utils/features.py`), so callers send the raw inputs only. `to_model_frame` only reorders each record into the training column order. `app.state.feature_columns` and `app.state.ui_columns` are the same list.
 
 ## 5. `POST /predict`
 
@@ -35,16 +35,18 @@ The model is trained on the 7 features in `ui_columns` (schema.yaml), the same o
 ```
 
 1. 503 if no model is loaded.
-2. Every record must have exactly the 7 UI keys, otherwise 422 naming the mismatch.
+2. Every record must have exactly the 8 UI keys, otherwise 422 naming the mismatch.
 3. Predict in a worker thread (`asyncio.to_thread`) so the event loop stays free.
 4. Clip to [1, 10], round to 2 decimals.
 5. Log `{features, prediction, created_at}` to Mongo as a background task (does not delay the response; failures are logged, not raised).
 
-Response: `{"predictions": [{"next_day_fatigue_score": 9.9}]}`
+Response: `{"predictions": [{"next_day_fatigue_score": 7.35, "low": 5.95, "high": 8.79}]}`
+
+`low` / `high` is the likely range (95%): the prediction plus the 2.5% and 97.5% quantiles of the model's cross-validated errors (`interval_95` in `final_models/metrics.json`), clipped to 1–10. Both are `null` for a model trained before ranges existed.
 
 ## 6. `POST /batch/predict`
 
-Upload a CSV (max 20 MB) with the 7 UI columns. A `next_day_fatigue_score` column is ignored; any other column (for example `deep_sleep_pct` or `user_id`) is rejected with 422. Returns `predictions.csv` (input + `prediction`).
+Upload a CSV (max 20 MB) with the 8 UI columns. A `next_day_fatigue_score` column is ignored; any other column (for example `sleep_debt_category` or `user_id`) is rejected with 422. Returns `predictions.csv` (input + `prediction`, plus `prediction_low` / `prediction_high` when the model has a range).
 
 ## 7. `POST /train` and `GET /train/status`
 

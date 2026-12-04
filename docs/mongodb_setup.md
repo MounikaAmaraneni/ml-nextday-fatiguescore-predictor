@@ -20,7 +20,7 @@ uv run python push_data.py
 
 [data_ingestion.py](../src/components/data_ingestion.py):
 
-1. `export_collection_as_frame`: reads the whole collection, drops `_id`, turns `"na"` into NaN, and keeps only the 11 schema columns (the raw data also has ids and text columns like `occupation_type`; the model later uses just the 7 `ui_columns` of those). Missing schema columns raise an error.
+1. `export_collection_as_frame`: reads the whole collection, drops `_id`, turns `"na"` into NaN, and keeps only the 12 schema columns (the raw data also has ids and text columns like `occupation_type`; the model later uses the 8 `ui_columns` of those). Missing schema columns raise an error.
 2. `export_data_into_feature_store`: saves the frame to `Artifacts/<ts>/data_ingestion/feature_store/SleepData.csv`.
 3. `split_data_as_train_test`: 80/20 split (seed 42) into `ingested/train.csv` and `ingested/test.csv`.
 

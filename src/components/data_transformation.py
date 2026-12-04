@@ -5,6 +5,7 @@ import numpy as np
 import pandas as pd
 from sklearn.impute import KNNImputer
 from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import FunctionTransformer
 
 from src.constants.training_pipeline import (
     DATA_TRANSFORMATION_IMPUTE_PARAMS,
@@ -16,6 +17,19 @@ from src.entity.config_entity import DataTransformationConfig
 from src.exception.exceptions import FatiguePredictionException
 from src.logging.logger import logger
 from src.utils.main_utils.utils import read_yaml_file, save_numpy_array_data, save_object
+from src.utils.ml_utils.features import add_engineered_features
+
+
+def input_stats(frame: pd.DataFrame) -> dict[str, dict[str, float]]:
+    """Median (the "typical person") and min/max (to flag unusual input) of each user input."""
+    return {
+        col: {
+            "median": float(frame[col].median()),
+            "min": float(frame[col].min()),
+            "max": float(frame[col].max()),
+        }
+        for col in frame.columns
+    }
 
 
 class DataTransformation:
@@ -41,15 +55,18 @@ class DataTransformation:
             raise FatiguePredictionException(e, sys)
 
     def get_data_transformer_object(cls) -> Pipeline:
-        """Initiatlizes KNNImputer obj with params from training_pipeline.py
-        and returns sklearn Pipeline object. The training data is complete, so it only
-        matters if a NaN reaches the model later."""
+        """Pipeline: the feature step (`src/utils/ml_utils/features.py`: adds
+        snoozes_per_sleep_hour, drops the collinear raw morning_alarm_snoozes), then a
+        KNNImputer with params from training_pipeline.py. The training data is complete, so
+        the imputer only matters if a NaN reaches the model later."""
         try:
             imputer: KNNImputer = KNNImputer(**DATA_TRANSFORMATION_IMPUTE_PARAMS)
 
             logger.info(f"Initiatlize KNN imputer with {DATA_TRANSFORMATION_IMPUTE_PARAMS}")
 
-            processor: Pipeline = Pipeline([("imputer", imputer)])
+            processor: Pipeline = Pipeline(
+                [("features", FunctionTransformer(add_engineered_features)), ("imputer", imputer)]
+            )
             return processor
 
         except Exception as e:
@@ -108,6 +125,7 @@ class DataTransformation:
                 transformed_object_file_path=self.data_transformation_config.transformed_object_file_path,
                 transformed_train_file_path=self.data_transformation_config.transformed_train_file_path,
                 transformed_test_file_path=self.data_transformation_config.transformed_test_file_path,
+                input_stats=input_stats(input_feature_train_df),
             )
 
             return data_transformation_artifact

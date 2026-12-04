@@ -1,14 +1,14 @@
 import plotly.graph_objects as go
 import streamlit as st
 
-from api import model_info, predict
+from api import model_info, predict, predict_detailed
 from content import BAND_STYLE, FIELDS
 from logic import band, build_records, out_of_range, read_scores, tips
 from theme import card_header, empty_state, hero
 
 
 def _form() -> tuple[dict[str, float], bool]:
-    """The 7-input form. Returns (values, submitted)."""
+    """The input form (one field per `ui_columns` entry). Returns (values, submitted)."""
     values = {}
     with st.form("habits", border=False):
         for name, f in FIELDS.items():
@@ -23,16 +23,25 @@ def _form() -> tuple[dict[str, float], bool]:
 
 def _explain(inputs: dict[str, float], info: dict | None) -> dict | None:
     """Score the user's inputs (logged to history) and, separately, the what-if records."""
-    scores = predict([inputs])
-    if scores is None:
+    detailed = predict_detailed([inputs])
+    if detailed is None:
         return None
-    medians = {f: s["median"] for f, s in info["training_stats"].items()} if info else {}
+    scores = [detailed[0]["next_day_fatigue_score"]]
+    likely = (detailed[0].get("low"), detailed[0].get("high"))
+    stats = info["training_stats"] if info else {}
+    medians = {f: s["median"] for f, s in stats.items() if f in FIELDS}  # inputs only
     records, names, drivers = build_records(inputs, medians)
     extra = predict(records, log=False) if records else []
     if extra is None:
         return None
     what_if, effects = read_scores(scores[0], extra, names, drivers)
-    return {"inputs": inputs, "score": scores[0], "what_if": what_if, "effects": effects}
+    return {
+        "inputs": inputs,
+        "score": scores[0],
+        "likely": likely if None not in likely else None,
+        "what_if": what_if,
+        "effects": effects,
+    }
 
 
 def _gauge(score: float, level: str) -> go.Figure:
@@ -102,6 +111,12 @@ def _result_card(result: dict) -> None:
         unsafe_allow_html=True,
     )
     st.plotly_chart(_gauge(score, level), width="stretch", config={"displayModeBar": False})
+    if result.get("likely"):
+        low, high = result["likely"]
+        st.caption(
+            f"Likely range: **{low:.1f} – {high:.1f}**. 95% of past cases fell inside a range "
+            "this wide: the data's scores vary randomly even for identical habits."
+        )
     st.write(style["text"])
 
 

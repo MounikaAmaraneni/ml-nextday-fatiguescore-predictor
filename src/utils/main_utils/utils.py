@@ -6,7 +6,7 @@ import joblib
 import numpy as np
 import yaml
 from sklearn.metrics import r2_score
-from sklearn.model_selection import RandomizedSearchCV
+from sklearn.model_selection import RandomizedSearchCV, cross_val_score
 
 from src.exception.exceptions import FatiguePredictionException
 from src.logging.logger import logger
@@ -93,10 +93,13 @@ def evaluate_models(
     params: dict,
     n_iter: int = 5,
     cv: int = 3,
-) -> dict:
-    """Performs random search hyperparameter tuning on various
-    models. The models are then trained and evaluated, we will
-    return dict containing each model's test R2 score"""
+) -> dict[str, dict[str, float]]:
+    """Tune each model with a random search, refit it on the whole train set and score it.
+
+    Returns {model name: {"cv_rmse": ..., "test_r2": ...}}. Pick the best model by
+    `cv_rmse` (cross-validated on train only) so the test set is never used for selection.
+    Models with no search space are scored with plain cross-validation.
+    """
     try:
         report = dict()
 
@@ -110,22 +113,27 @@ def evaluate_models(
                     param_distributions=param,
                     n_iter=n_iter,  # random combos sampled per model
                     cv=cv,
-                    scoring="r2",
+                    scoring="neg_root_mean_squared_error",
                     n_jobs=-1,
                     random_state=42,
                 )
                 rnd_search.fit(X_train, y_train)
                 model.set_params(**rnd_search.best_params_)
+                cv_rmse = -rnd_search.best_score_
+            else:
+                cv_rmse = -cross_val_score(
+                    model, X_train, y_train, cv=cv, scoring="neg_root_mean_squared_error", n_jobs=-1
+                ).mean()
 
             model.fit(X_train, y_train)
 
-            y_train_pred = model.predict(X_train)
-            y_test_pred = model.predict(X_test)
-
-            train_model_score = r2_score(y_train, y_train_pred)
-            test_model_score = r2_score(y_test, y_test_pred)
-            logger.info(f"{key}: train R2={train_model_score:.4f} | test R2={test_model_score:.4f}")
-            report[key] = test_model_score
+            train_model_score = r2_score(y_train, model.predict(X_train))
+            test_model_score = r2_score(y_test, model.predict(X_test))
+            logger.info(
+                f"{key}: CV RMSE={cv_rmse:.4f} | train R2={train_model_score:.4f}"
+                f" | test R2={test_model_score:.4f}"
+            )
+            report[key] = {"cv_rmse": float(cv_rmse), "test_r2": float(test_model_score)}
 
         return report
 

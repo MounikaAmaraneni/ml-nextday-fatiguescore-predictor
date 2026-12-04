@@ -18,7 +18,7 @@ def _value_ranges() -> dict:
 
 def render() -> None:
     value_ranges = _value_ranges()
-    hero("Dataset and features", "The 7 inputs behind every prediction, and the columns left out.")
+    hero("Dataset and features", "The 8 inputs behind every prediction, and the columns left out.")
     st.markdown(
         "**Target:** `next_day_fatigue_score`, from 1 to 10 (mean 3.79, median 3.20). "
         "8,500 rows, no missing values or duplicates. A quarter of the scores are exactly 1.0."

@@ -88,7 +88,7 @@ Docker sends your project folder to the builder first. The ignore file keeps out
 | `python:3.13-slim` base | the full `python` image is about 1 GB; slim is about 120 MB |
 | Two stages (no uv, no caches in the final image) | build clutter stays out |
 | Removed `apache-airflow` and `dvc` from the dependencies (the app never imported them) | a big dependency tree (Airflow alone pulls in hundreds of packages) |
-| `xgboost-cpu` on Linux (the default wheel adds NVIDIA NCCL GPU libraries) | a GPU library this CPU-only app never uses |
+| `xgboost-cpu` on Linux (the default wheel adds NVIDIA NCCL GPU libraries) | about 300 MB of GPU libraries this CPU-only app never uses |
 | Frontend has its own tiny dependency group | the UI image has about 90 MB of libraries, not about 1 GB |
 | `.dockerignore`, no `.pyc`, apt lists removed | the rest |
 

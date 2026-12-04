@@ -24,6 +24,8 @@ class DataTransformationArtifact(BaseModel):
     transformed_object_file_path: Path
     transformed_train_file_path: Path
     transformed_test_file_path: Path
+    # median/min/max of each user input on train, before the feature step (for the UI)
+    input_stats: dict[str, dict[str, float]] | None = None
 
 
 class RegressionMetricArtifact(BaseModel):

@@ -4,22 +4,24 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 _TIRED_EXAMPLE = {
-    "age": 29,
     "total_sleep_hours": 3.2,
     "bedtime_phone_minutes": 179,
     "sleep_latency_min": 84.4,
     "caffeine_post_5pm_mg": 0,
-    "physical_activity_min": 21,
     "screen_brightness_pct": 54,
+    "blue_light_filter_active": 0,
+    "deep_sleep_pct": 15.0,
+    "morning_alarm_snoozes": 6,
 }
 _RESTED_EXAMPLE = {
-    "age": 35,
     "total_sleep_hours": 8.0,
     "bedtime_phone_minutes": 10,
     "sleep_latency_min": 10,
     "caffeine_post_5pm_mg": 0,
-    "physical_activity_min": 60,
     "screen_brightness_pct": 20,
+    "blue_light_filter_active": 1,
+    "deep_sleep_pct": 24.0,
+    "morning_alarm_snoozes": 0,
 }
 
 
@@ -34,6 +36,9 @@ class PredictRequest(BaseModel):
 
 class Prediction(BaseModel):
     next_day_fatigue_score: float = Field(ge=1, le=10)
+    # Likely range (95%) from the model's cross-validated errors; None for older models.
+    low: float | None = Field(default=None, ge=1, le=10)
+    high: float | None = Field(default=None, ge=1, le=10)
 
 
 class PredictResponse(BaseModel):
@@ -80,6 +85,12 @@ class ModelInfo(BaseModel):
     n_train: int
     n_test: int
     test_r2_by_model: dict[str, float]
+    cv_rmse_by_model: dict[str, float] | None = None  # selection score (lower is better)
+    residual_sd: float | None = None  # spread of cross-validated errors
+    interval_95: list[float] | None = None  # [low, high] offsets added to a prediction
+    test_by_sleep: list[dict] | None = None  # test RMSE / R² per sleep band
+    test_usefulness: dict[str, float] | None = None  # within_1pt, band_accuracy (test set)
+    input_columns: list[str] | None = None  # user inputs the model was trained on
     train_metrics: ModelMetrics
     test_metrics: ModelMetrics
     feature_importances: dict[str, float] | None

@@ -11,7 +11,7 @@ uv run pytest -m integration
 
 | Path | What it checks |
 |---|---|
-| `tests/conftest.py` | Shared fixtures: schema columns, `make_rows(n)` (random UI records inside schema ranges), `tiny_model_dir` (a real KNNImputer + DecisionTreeRegressor trained on the 7 UI columns and saved like the pipeline does) |
+| `tests/conftest.py` | Shared fixtures: schema columns, `make_rows(n)` (random UI records inside schema ranges), `tiny_model_dir` (a real KNNImputer + DecisionTreeRegressor trained on the UI columns and saved like the pipeline does) |
 | `tests/unit/test_utils.py` | Save/load helpers, schema consistency, regression metrics, the custom exception |
 | `tests/unit/test_scratch_models.py` | From-scratch Linear Regression and Decision Tree match scikit-learn's predictions, depth, leaves and importances, work in `RandomizedSearchCV`, and pass scikit-learn's `check_estimator` suite |
 | `tests/unit/test_entities.py` | Config paths, immutability, split-ratio validation |

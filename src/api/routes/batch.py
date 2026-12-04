@@ -16,7 +16,8 @@ MAX_UPLOAD_BYTES = 20 * 1024 * 1024
 async def batch_predict(file: UploadFile, request: Request):
     model = request.app.state.model
     if model is None:
-        raise HTTPException(503, "Model not loaded. Train first via POST /train.")
+        reason = getattr(request.app.state, "model_error", None)
+        raise HTTPException(503, reason or "Model not loaded. Train first via POST /train.")
     if not (file.filename or "").lower().endswith(".csv"):
         raise HTTPException(415, "Upload a .csv file")
 

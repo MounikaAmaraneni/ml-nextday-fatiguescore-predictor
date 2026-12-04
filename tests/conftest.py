@@ -81,6 +81,7 @@ def tiny_model_dir(tmp_path, schema, ui_columns) -> Path:
         X.to_numpy(),
         ui_columns,
         n_test=50,
+        cv_residuals=np.random.default_rng(0).normal(0, 0.7, 200),  # gives a likely range
     )
     (model_dir / "metrics.json").write_text(json.dumps(report))
     return model_dir

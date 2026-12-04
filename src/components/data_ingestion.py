@@ -37,6 +37,12 @@ class DataIngestion:
 
             df = pd.DataFrame(list(collection.find()))
 
+            if df.empty:
+                raise ValueError(
+                    f"{database_name}.{collection_name} is empty: run `uv run python push_data.py` "
+                    "first, and check MONGODB_URI points at the right cluster"
+                )
+
             if "_id" in df.columns.to_list():
                 df = df.drop(columns=["_id"])
 

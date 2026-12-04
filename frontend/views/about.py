@@ -24,10 +24,10 @@ def render() -> None:
 2. **Checks**: every column must exist and stay in its valid range (deep plus REM sleep
    cannot exceed 100%). A drift test compares the training and test splits and stops the
    run if they differ.
-3. **Training**: six regressors, two written from scratch, each tuned by random search with
-   cross-validation. The one with the best held-out R² is kept.
-4. **Inputs**: the model uses exactly the 7 habits in the form, so what you enter is what
-   it was trained on.
+3. **Training**: eight regressors (scikit-learn ensembles plus two written from scratch), each
+   tuned by random search; the lowest cross-validated RMSE on the training data is kept.
+4. **Inputs**: the model uses exactly the 8 values in the form (all known by the time you
+   wake up), so what you enter is what it was trained on.
 """
     )
     st.subheader("Fatigue levels")

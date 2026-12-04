@@ -15,12 +15,10 @@ from logic import (  # noqa: E402
 )
 
 HEALTHY = {
-    "age": 30,
     "total_sleep_hours": 8.0,
     "bedtime_phone_minutes": 10,
     "sleep_latency_min": 10,
     "caffeine_post_5pm_mg": 0,
-    "physical_activity_min": 45,
     "screen_brightness_pct": 40,
 }
 TIRED = {
@@ -30,7 +28,6 @@ TIRED = {
     "sleep_latency_min": 60,
     "caffeine_post_5pm_mg": 200,
     "screen_brightness_pct": 90,
-    "physical_activity_min": 5,
 }
 
 
@@ -57,7 +54,6 @@ def test_tips_for_tired_habits_cover_each_cause():
         "phone use",
         "brightness",
         "caffeine",
-        "physical activity",
     ):
         assert word in text
 

@@ -73,29 +73,43 @@ FIELDS: dict[str, Field] = {
         False,
         "About 95 mg per cup of brewed coffee, 47 mg per cup of black tea.",
     ),
-    "physical_activity_min": Field(
-        "Physical activity",
-        "min",
-        "Minutes of exercise or active movement during the day.",
+    "blue_light_filter_active": Field(
+        "Blue-light filter",
+        "0 = off, 1 = on",
+        "Whether a blue-light / night-mode filter was on during night-time phone use.",
         0,
-        600,
-        30,
-        5,
-        False,
-        "Minutes of exercise or active movement yesterday.",
-    ),
-    "age": Field(
-        "Age",
-        "years",
-        "Age of the participant.",
-        10,
-        100,
-        25,
+        1,
+        0,
         1,
         False,
-        "Your age in years.",
+        "Enter 1 if night mode or a blue-light filter was on, otherwise 0.",
+    ),
+    "deep_sleep_pct": Field(
+        "Deep sleep",
+        "%",
+        "Share of the night in deep sleep (from a sleep tracker or smartwatch).",
+        5.0,
+        35.0,
+        21.0,
+        0.5,
+        True,
+        "From your sleep tracker. If you have none, leave the typical value (about 21%).",
+    ),
+    "morning_alarm_snoozes": Field(
+        "Alarm snoozes",
+        "times",
+        "How many times the alarm was snoozed this morning.",
+        0,
+        20,
+        2,
+        1,
+        False,
+        "How many times you hit snooze this morning.",
     ),
 }
+
+# Readable names for features the preprocessor computes from the inputs (feature importances).
+ENGINEERED_LABELS = {"snoozes_per_sleep_hour": "Alarm snoozes per hour slept"}
 
 BAND_STYLE = {
     "Low": {
@@ -120,29 +134,30 @@ BAND_STYLE = {
 
 # Columns the data has but the model does not use, and why.
 UNUSED_COLUMNS = {
-    "blue_light_filter_active": "Users rarely know it, and the 7 inputs predict almost as well.",
-    "deep_sleep_pct": "Needs a sleep tracker, so it cannot be asked in a form.",
-    "rem_sleep_pct": "Needs a sleep tracker, so it cannot be asked in a form.",
+    "age, physical_activity_min, rem_sleep_pct": (
+        "No effect on the prediction: dropping them leaves test error unchanged."
+    ),
     "user_id": "An identifier, not a predictor.",
     "gender, occupation_type, chronotype, primary_bedtime_app": (
-        "Tested in notebook 04: no gain once sleep hours are known."
+        "Tested in notebook 03: no gain for the model once the 8 inputs are known."
     ),
-    "sleep_debt_category": "A label derived from sleep and the outcome (leakage).",
-    "morning_alarm_snoozes": "Recorded the morning after, so unknown the night before (leakage).",
+    "sleep_debt_category": "Removed from the data: a label built using the fatigue score itself.",
 }
 
-# Test RMSE / MSE of XGBoost under different ways of handling the 7 inputs (notebook 04, 6.3-6.4).
+# Cross-validated RMSE on the training set as inputs are added (notebook 03, same probe model).
 INPUT_COST = [
-    ("All 10 features known (upper bound)", 0.6472),
-    ("Trained on 10, three guessed at prediction time", 0.6872),
-    ("Trained on the 7 inputs, default settings", 0.6756),
-    ("Trained on the 7 inputs, tuned (this app)", 0.6626),
+    ("7 evening/sleep inputs", 0.6926),
+    ("+ deep sleep %", 0.6680),
+    ("+ alarm snoozes", 0.6185),
+    ("All 11 inputs (adds blue-light filter, REM %)", 0.5897),
+    ("Snoozes as snoozes per hour slept", 0.5822),
+    ("Without age, activity, REM % (8 inputs, this app)", 0.5788),
 ]
 
 LIMITATIONS = (
     "- Associations, not causes: the model learns patterns in this one dataset.",
-    "- About 0.45 of the squared error looks like noise in the scores themselves, so more "
-    "modelling is unlikely to help; better data would.",
+    "- The remaining error (about 0.57 RMSE) is noise in the scores that no column explains, "
+    "so more modelling is unlikely to help; better data would.",
     "- Habits are self-reported, and the dataset may be synthetic. Results show feasibility, "
     "not clinical validity.",
     "- Not medical advice. Talk to a doctor about persistent fatigue.",

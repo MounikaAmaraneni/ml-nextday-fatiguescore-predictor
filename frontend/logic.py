@@ -33,8 +33,6 @@ def tips(inputs: dict[str, float]) -> list[str]:
         out.append("If you use your phone at night, lower the brightness or use night mode.")
     if inputs["caffeine_post_5pm_mg"] > 100:
         out.append("Keep evening caffeine low. Try decaf after mid-afternoon.")
-    if inputs["physical_activity_min"] < 30:
-        out.append("Add some daytime physical activity, around 30 minutes.")
     return out or ["Your habits look healthy. Keep your sleep schedule consistent."]
 
 

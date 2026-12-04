@@ -10,6 +10,7 @@ columns:
   - total_sleep_hours: float64
   - deep_sleep_pct: float64
   - rem_sleep_pct: float64
+  - morning_alarm_snoozes: float64
   - next_day_fatigue_score: float64
 
 numerical_columns:
@@ -23,18 +24,23 @@ numerical_columns:
   - total_sleep_hours
   - deep_sleep_pct
   - rem_sleep_pct
+  - morning_alarm_snoozes
   - next_day_fatigue_score
 
-# Features a user supplies to the API / UI. The model is trained on exactly these.
-# (The other columns are still validated, and used for drift checks and EDA.)
+# Features a user supplies to the API / UI (all known by the time they wake up; chosen in
+# notebooks/03_feature_engineering.ipynb). The model sees these, with the engineered features
+# computed from them in the preprocessor (src/utils/ml_utils/features.py).
+# age, physical_activity_min and rem_sleep_pct are NOT inputs: dropping them leaves CV RMSE
+# unchanged (0.573 -> 0.571), so they only add questions. They are still validated.
 ui_columns:
-  - age
   - total_sleep_hours
   - bedtime_phone_minutes
   - sleep_latency_min
   - caffeine_post_5pm_mg
-  - physical_activity_min
   - screen_brightness_pct
+  - blue_light_filter_active
+  - deep_sleep_pct
+  - morning_alarm_snoozes
 
 # Valid inclusive range per column (null = unbounded). Rows outside are dropped in validation.
 value_ranges:
@@ -48,4 +54,5 @@ value_ranges:
   total_sleep_hours: [0, 24]
   deep_sleep_pct: [0, 100]
   rem_sleep_pct: [0, 100]
+  morning_alarm_snoozes: [0, 20]
   next_day_fatigue_score: [1, 10]

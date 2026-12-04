@@ -4,7 +4,7 @@ Stage 2 of the training pipeline ([data_validation.py](../src/components/data_va
 
 ## How it works
 
-1. **Schema check.** `validate_num_columns` checks both splits have the 11 columns from [schema.yaml](../data_schema/schema.yaml).
+1. **Schema check.** `validate_num_columns` checks both splits have the 12 columns from [schema.yaml](../data_schema/schema.yaml).
 2. **Value ranges.** `validate_value_ranges` drops rows that are missing, duplicated, outside `value_ranges`, have `blue_light_filter_active` not in {0, 1}, or have `deep_sleep_pct + rem_sleep_pct > 100`. These are the same rules the original `scripts/Feature_engineering.py` used.
 3. **Drift.** `detect_data_drift` runs Evidently's `DataDriftPreset` with every column marked **numerical** (the features are continuous measurements: hours, minutes, percentages).
 

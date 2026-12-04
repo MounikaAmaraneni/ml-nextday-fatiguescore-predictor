@@ -83,3 +83,21 @@ def test_empty_frame_returns_empty_result(feature_columns, ui_columns):
 def test_to_model_frame_orders_columns(feature_columns, make_rows):
     out = to_model_frame(pd.DataFrame(make_rows(2)), feature_columns)
     assert list(out.columns) == feature_columns
+
+
+def test_prediction_bounds_add_offsets_and_clip():
+    from src.utils.ml_utils.estimator import prediction_bounds
+
+    low, high = prediction_bounds(np.array([1.2, 5.0, 9.8]), [-1.0, 1.5])
+    np.testing.assert_allclose(low, [1.0, 4.0, 8.8])  # 0.2 clipped up to 1
+    np.testing.assert_allclose(high, [2.7, 6.5, 10.0])  # 11.3 clipped down to 10
+    assert prediction_bounds(np.array([5.0]), None) is None  # model trained before intervals
+
+
+def test_batch_adds_range_columns_when_model_has_an_interval(frame, feature_columns, ui_columns):
+    model = StubModel()
+    model.interval_95 = [-1.0, 1.0]
+    out = predict_frame(model, frame, feature_columns, ui_columns)
+    assert list(out.columns[-3:]) == ["prediction", "prediction_low", "prediction_high"]
+    assert (out.prediction_low <= out.prediction).all()
+    assert (out.prediction <= out.prediction_high).all()

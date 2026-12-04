@@ -22,7 +22,7 @@ MongoDB ─> Data ingestion ─> Data validation ─> Data transformation ─> M
 | Streamlit UI | [frontend/app.py](frontend/app.py) |
 | Notebooks | [notebooks/](notebooks/) |
 
-Latest run: **XGBoost**, trained on the 7 user inputs, test R² **0.941**, MAE **0.49**, RMSE **0.66**, MSE **0.44** (fatigue points on a 1–10 scale).
+Latest run: **XGBoost** on 8 inputs known by the time the user wakes up. Test RMSE **0.35 for people who slept 7 h or more** (a third of users) and **0.56 overall**, R² **0.958** overall (fatigue points on a 1–10 scale). The headline estimate is the cross-validated RMSE, **0.569**; the test score confirms it once. One model serves everyone; the overall figure is at the noise floor of this dataset. See [notebook 05](notebooks/05_evaluation.ipynb).
 
 ### Status
 
@@ -90,50 +90,86 @@ uv run mlflow ui --backend-store-uri sqlite:///mlflow.db    # then open http://l
 uv run python main.py
 ```
 
-It reads the data from MongoDB (not from the CSV), so run `push_data.py` once first (re-running it inserts duplicates). A run takes about 35 seconds to 2.5 minutes; most of the difference is the XGBoost search.
+It reads the data from MongoDB (not from the CSV), so run `push_data.py` once first (re-running it inserts duplicates). A run takes about 35 seconds to 2.5 minutes; most of the difference is the boosting searches.
 
 ### What each stage does
 
-1. **Ingestion:** reads the `SleepData` collection, keeps the 11 schema columns, saves a feature store CSV and an 80/20 train/test split.
+1. **Ingestion:** reads the `SleepData` collection, keeps the 12 schema columns, saves a feature store CSV and an 80/20 train/test split.
 2. **Validation:** checks the column count, drops invalid rows (out of range, duplicates, deep + REM sleep > 100%), and runs an Evidently drift check (train vs test, Wasserstein distance). Fails if a critical column (`total_sleep_hours`, `sleep_latency_min`) drifts or >= 30% of columns drift. See [docs/data_drift_evidently.md](docs/data_drift_evidently.md).
-3. **Transformation:** keeps the 7 user-supplied features (`ui_columns`), fits a `KNNImputer` on train (a safety net; the data has no gaps), saves `.npy` arrays and `final_models/preprocessor.pkl`.
-4. **Model training:** randomized search (20 samples per model, 3-fold CV) over Random Forest, XGBoost, Gradient Boosting, AdaBoost and two models written from scratch with NumPy (Linear Regression, Decision Tree; see [scratch_models.py](src/utils/ml_utils/scratch_models.py), they follow the scikit-learn API); picks the best test R². Refuses a model below R² 0.6 and warns on a train/test gap above 0.05. Logs to MLflow and saves `final_models/model.pkl` and `final_models/metrics.json`.
+3. **Transformation:** keeps the 8 user-supplied features (`ui_columns`), replaces alarm snoozes with `snoozes_per_sleep_hour` ([features.py](src/utils/ml_utils/features.py)), fits a `KNNImputer` on train (a safety net; the data has no gaps), saves `.npy` arrays and `final_models/preprocessor.pkl`.
+4. **Model training:** randomized search (30 samples per model, 5-fold CV) over Random Forest, Extra Trees, Gradient Boosting, Hist Gradient Boosting, XGBoost, AdaBoost and a Stacking model of three of them and two models written from scratch with NumPy (Linear Regression, Decision Tree; see [scratch_models.py](src/utils/ml_utils/scratch_models.py), they follow the scikit-learn API). Picks the lowest **cross-validated RMSE on the training set**; the test set is only used to report the final score. Refuses a model below R² 0.6 and warns on a train/test gap above 0.05. Logs to MLflow and saves `final_models/model.pkl` and `final_models/metrics.json`.
 
 Outputs land in `Artifacts/<timestamp>/` (gitignored).
 
-### Seven inputs
+### Eight inputs
 
-The model is trained on exactly the 7 features a user can give: age, total sleep hours, bedtime phone minutes, sleep latency, caffeine after 5 pm, physical activity and screen brightness. `blue_light_filter_active`, `deep_sleep_pct` and `rem_sleep_pct` are still validated and drift-checked, but the model does not use them, because users cannot supply them. Training on the 7 directly is more accurate than training on 10 and guessing 3 at prediction time ([notebook 04](notebooks/04_eda_feature_engineering.ipynb), section 6.3).
+The prediction is made in the morning: the inputs already include total sleep hours and sleep latency, which only exist after the night. So the model uses the columns known by then that carry signal: total sleep hours, bedtime phone minutes, sleep latency, caffeine after 5 pm, screen brightness, blue-light filter, deep sleep % (from a sleep tracker) and morning alarm snoozes. **Age, physical activity and REM % are not inputs:** removing all three together leaves cross-validated RMSE unchanged (0.573 → 0.571), so asking for them would only add questions (they are still validated). The preprocessor turns snoozes into `snoozes_per_sleep_hour` and drops the raw count, which is collinear with the ratio (r = 0.94, VIF 12). Removed from the data: `sleep_debt_category`, a label rebuilt 100% from sleep hours plus the fatigue score itself (`push_data.py` no longer stores it). Not used: `user_id` and the categoricals (no gain). Chosen in [notebook 03](notebooks/03_feature_engineering.ipynb).
 
 ## Model performance
 
-Held-out test set (1,700 rows), latest run:
+Selection by 5-fold CV RMSE on the training set ([notebook 04](notebooks/04_model_training.ipynb)):
 
-| Model (trained on the 7 inputs) | Test R² |
+| Model (8 inputs, snoozes per sleep hour) | CV RMSE |
 |---|---|
-| XGBoost Regressor | **0.941** |
-| Gradient Boosting | 0.940 |
-| Random Forest | 0.936 |
-| Decision Tree (from scratch) | 0.921 |
-| AdaBoost | 0.905 |
-| Linear Regression (from scratch) | 0.894 |
+| XGBoost | **0.569** |
+| Gradient Boosting | 0.571 |
+| Hist Gradient Boosting | 0.571 |
+| Stacking (HGB + RF + Extra Trees, from-scratch linear blender) | 0.573 |
+| Extra Trees | 0.578 |
+| Random Forest | 0.594 |
+| Decision Tree (from scratch) | 0.704 |
+| Linear Regression (from scratch) | 0.749 |
+| AdaBoost | 0.762 |
+| Predicting the mean (baseline) | 2.673 |
 
-Best model: test MAE 0.49, RMSE 0.66, MSE 0.44, train R² 0.947.
+Held-out test set, scored once (1,700 rows, [notebook 05](notebooks/05_evaluation.ipynb)):
 
-### What the experiments found
+| Metric | Test |
+|---|---|
+| RMSE | **0.559** (previous model on 7 inputs: 0.670) |
+| R² | **0.958** |
+| MAE | 0.396 |
+| RMSE reduction vs predicting the mean | 79% |
+| Predictions within ±1 point | 91.7% |
+| Fatigue band correct (Low / Moderate / High) | 91.6% |
+| 95% likely range: test coverage | 95.4% (offsets −1.16 / +1.21) |
 
-All in [notebook 04](notebooks/04_eda_feature_engineering.ipynb):
+Accuracy by sleep duration, same model and test set (also in `final_models/metrics.json` as `test_by_sleep`, and on the Insights page):
+
+| Slept | Test users | RMSE | R² |
+|---|---|---|---|
+| < 5 h | 21% | 0.601 | 0.876 |
+| 5–6 h | 22% | 0.670 | 0.836 |
+| 6–7 h | 24% | 0.642 | 0.763 |
+| 7–8 h | 21% | 0.416 | 0.763 |
+| ≥ 8 h | 12% | 0.145 | 0.374 |
+| **< 7 h** | **67%** | **0.639** | 0.934 |
+| **≥ 7 h** | **33%** | **0.345** | 0.778 |
+
+The error is lowest for rested people because their fatigue barely varies (most score close to 1, which also lowers R² within that group). It is not a separate model: training only on ≥ 7 h sleepers gives the same 0.35 while turning away two-thirds of users, including every high-fatigue case, so the app keeps one model for everyone.
+
+Linear Regression and the Decision Tree are written from scratch; the other models come from scikit-learn and XGBoost. `/predict` returns the likely range as `low` / `high`, the batch CSV as `prediction_low` / `prediction_high`, and the UI shows it under the score.
+
+### What the notebooks found
 
 | Question | Answer |
 |---|---|
-| Train on 7 inputs or on 10 and guess 3? | 7. Test MSE for users went from 0.47 (guessed) to 0.44 |
-| Do engineered features or categorical columns (chronotype, occupation, app) help boosted trees? | No. They help the linear model only |
-| Do `morning_alarm_snoozes` and `sleep_debt_category` help? | They look like big gains but would not be known at prediction time (leakage), so they are excluded |
-| Does stacking or averaging models help? | About 0.001 in MSE, not worth the complexity |
-| Does synthetic data help? | No. Generated rows only recombine the real ones and did not beat the real-only score |
-| Can MSE reach 0.3? | Not with this data. About 0.45 of the MSE looks like noise in the scores |
+| Does cleaning help? | The data passes every range and consistency rule. Dropping IQR outliers (CV 0.590 → 0.598) or capping them (0.592) makes it worse, and removing them from training raises test RMSE from 0.564 to 0.582: the extreme rows are the high-fatigue users, and the model cannot extrapolate to them without having seen them. **All rows are kept.** Log transforms are neutral for trees and hurt the linear model |
+| Is `sleep_debt_category` usable? | No: a shallow tree rebuilds it 100% from sleep hours + the fatigue score. Removed |
+| Which inputs matter? | Morning columns: CV RMSE 0.693 (7 inputs) → 0.590 (11); alarm snoozes carry most of it |
+| Do categoricals or engineered features help? | Categoricals no: they proxy the habits (chronotype and occupation effects vanish once sleep and snoozes are known). Of nine engineered features, forward selection on repeated CV keeps only `snoozes_per_sleep_hour` (0.590 → 0.582) |
+| Multicollinearity? | `snoozes_per_sleep_hour` vs raw snoozes: VIF 12, r = 0.94; dropping the raw count costs nothing. Remaining VIFs ≤ 5.5, and each of those columns carries unique signal |
+| Would more data help? | The learning curve flattens (validation RMSE 0.624 at 544 rows → 0.568 at 5,440) |
+| Can RMSE reach 0.2–0.35? | No. Residuals are normal-shaped (skew +0.03) with constant spread, a model trained on them from every column cannot predict them (0.568 → 0.591), and a model on every remaining column reaches only 0.589 |
 
-**Limitations.** About 0.45 of the MSE looks like noise in the scores themselves (see notebook 04), so large further gains are unlikely without better data. Synthetic data did not help (notebook 04, section 6.8). The dataset is a single snapshot; the drift check compares train against test, not against live traffic.
+**Limitations.**
+- **Noise floor.** The remaining error (SD ≈ 0.65 where the score is not clipped) is noise in the simulated scores that no column explains. Lower RMSE needs different data (for example several nights per person, heart rate, stress), not more modelling.
+- **Simulated data.** R² ≈ 0.96 comes from a simulator where fatigue follows sleep closely; real human data typically gives R² of 0.2 to 0.4. Expect much larger errors on real users.
+- **Alarm snoozes are a symptom.** People snooze because they are tired, on the same morning as the fatigue being predicted. They improve accuracy (RMSE 0.636 → 0.567 in testing) but are not advice: use predictions after waking, not as habit guidance.
+- **Deep sleep % needs a tracker.** Users without one should leave the typical value; guessing it moves the prediction by up to about 0.7 points.
+- **Test set reuse.** The test set was scored many times during development, so 0.559 is slightly optimistic; the cross-validated 0.569 is the fairer estimate.
+- **Drift check.** It compares the training split against the test split of the same file, so it cannot detect drift in live traffic. Comparing training data with the logged `predictions` inputs would.
+- **Model delivery.** `final_models/` is not in git or the Docker image. The API now refuses a saved model whose inputs differ from `schema.yaml` and returns 503 with a "retrain" message.
 
 ## Run with Docker
 
@@ -154,7 +190,7 @@ Explained in [docs/docker_compose.md](docs/docker_compose.md) and [docs/docker_i
 | Endpoint | What it does |
 |---|---|
 | `GET /health` | MongoDB, MLflow and model status (checked in parallel) |
-| `POST /predict` | JSON `{"records":[{7 inputs}]}` returns `next_day_fatigue_score` per record and logs to MongoDB (add `?log=false` to skip the log) |
+| `POST /predict` | JSON `{"records":[{8 inputs}]}` returns `next_day_fatigue_score` per record and logs to MongoDB (add `?log=false` to skip the log) |
 | `GET /predictions?limit=&skip=` | Logged prediction history, newest first |
 | `POST /batch/predict` | Upload a CSV, get back the same rows plus `prediction` |
 | `GET /model/info` | Report on the trained model: test metrics, comparison of all models, typical input values (used by the UI's Insights and About pages) |
@@ -173,17 +209,17 @@ Guide: [docs/testing.md](docs/testing.md).
 
 ## Notebooks
 
+Rebuilt from scratch (2026-12-04). One fixed 80/20 split; decisions use 5-fold CV on train; the test set is scored only in 05.
+
 | Notebook | Content |
 |---|---|
-| `01_feature_engineering` | EDA and cleaning (original scripts) |
-| `02_fatigue_model` | Model comparison and imputation cost (original scripts) |
-| `03_predict_fatigue` | Inference from 7 inputs (original scripts) |
-| `04_eda_feature_engineering` | Data audit, cleaning decisions, EDA, leakage check, feature engineering, RMSE experiments (tuning, Gradient Boosting, stacking, synthetic data, learning curve), residuals |
-| `06_data_validation` | Range checks and Evidently drift, step by step |
-| `07_data_transformation` | The 7 model columns, and why guessing the other 3 does not work |
-| `08_model_trainer` | Randomized search over 6 regressors (two from scratch), metrics, residuals |
+| [01_eda](notebooks/01_eda.ipynb) | Structure, target (25% clipped at 1), correlations, column timing audit, leakage check (`sleep_debt_category`) |
+| [02_cleaning_validation](notebooks/02_cleaning_validation.ipynb) | Pipeline validation rules, outlier review, does dropping outliers help (no) |
+| [03_feature_engineering](notebooks/03_feature_engineering.ipynb) | Morning columns, categoricals, engineered features; forward selection on repeated CV |
+| [04_model_training](notebooks/04_model_training.ipynb) | Baseline, from-scratch models, sklearn ensembles, tuned with the trainer's own search; learning curve |
+| [05_evaluation](notebooks/05_evaluation.ipynb) | One test-set score, error analysis, likely-range coverage, noise-floor evidence |
 
-Notebooks run from the repo root or from `notebooks/` and read the local CSV, so they need no MongoDB.
+The previous notebooks are in [notebooks/archive/](notebooks/archive/). Notebooks run from the repo root or from `notebooks/` and read the local CSV, so they need no MongoDB.
 
 ## Project layout
 

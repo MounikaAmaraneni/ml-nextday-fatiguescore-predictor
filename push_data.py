@@ -17,6 +17,8 @@ from src.logging.logger import logger
 
 settings = get_settings()
 
+DROPPED_COLUMNS = ["sleep_debt_category"]
+
 ca = certifi.where()
 # returns the local file path cacert.pem root certificate bundle
 
@@ -33,6 +35,8 @@ class FatigueDataExtract:
         try:
             data = pd.read_csv(file_path)
             logger.info(f"Reading {file_path}")
+            # Derived from the outcome (see notebooks/01_eda.ipynb): never stored or used.
+            data = data.drop(columns=DROPPED_COLUMNS, errors="ignore")
             data = data.reset_index(drop=True)
             records = data.to_dict(orient="records")
             # converts df into list of dicts
@@ -63,7 +67,7 @@ class FatigueDataExtract:
 
 
 if __name__ == "__main__":
-    file_path = "data/bedtime_screentime_sleep_debt.csv"
+    file_path = "data/raw/bedtime_screentime_sleep_debt.csv"
     database = DATA_INGESTION_DATABASE_NAME
     collection = DATA_INGESTION_COLLECTION_NAME
 

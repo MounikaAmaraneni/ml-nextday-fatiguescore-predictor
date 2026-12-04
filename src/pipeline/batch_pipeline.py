@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 
 from src.constants.training_pipeline import TARGET_COLUMN, TARGET_MAX, TARGET_MIN
-from src.utils.ml_utils.estimator import FatigueModel
+from src.utils.ml_utils.estimator import FatigueModel, prediction_bounds
 
 CHUNK_SIZE = 10_000
 MAX_WORKERS = 4
@@ -44,4 +44,7 @@ def predict_frame(
     preds = np.concatenate(parts) if parts else np.array([], dtype=float)
     result = features.copy()
     result["prediction"] = np.clip(preds, TARGET_MIN, TARGET_MAX).round(2)
+    bounds = prediction_bounds(result["prediction"].to_numpy(), getattr(model, "interval_95", None))
+    if bounds is not None:
+        result["prediction_low"], result["prediction_high"] = bounds[0].round(2), bounds[1].round(2)
     return result

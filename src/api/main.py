@@ -31,6 +31,7 @@ async def lifespan(app: FastAPI):
     app.state.feature_columns = app.state.ui_columns
 
     app.state.model = None
+    app.state.model_error = None  # why the saved model was refused, if it was
     app.state.model_lock = asyncio.Lock()
     app.state.training = TrainingStatus()
 

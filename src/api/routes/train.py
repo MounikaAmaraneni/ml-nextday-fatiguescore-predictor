@@ -10,7 +10,7 @@ router = APIRouter(tags=["train"])
 
 
 def _train_blocking():
-    # Lazy import: the pipeline pulls in mlflow, xgboost and sklearn, so keep API startup light.
+    # Lazy import: the pipeline pulls in mlflow and sklearn, so keep API startup light.
     from src.pipeline.training_pipeline import TrainingPipeline
 
     return TrainingPipeline().run_pipeline()

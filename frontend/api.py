@@ -23,10 +23,17 @@ def call(method: str, path: str, quiet: bool = False, **kwargs) -> httpx.Respons
     return None
 
 
+def predict_detailed(records: list[dict], log: bool = True) -> list[dict] | None:
+    """Each record's prediction: `next_day_fatigue_score`, plus the likely range `low` / `high`
+    (None for models trained before ranges existed). `log=False` keeps it out of the history."""
+    r = call("POST", "/predict", params={"log": str(log).lower()}, json={"records": records})
+    return r.json()["predictions"] if r else None
+
+
 def predict(records: list[dict], log: bool = True) -> list[float] | None:
     """Fatigue score for each record. `log=False` keeps what-if records out of the history."""
-    r = call("POST", "/predict", params={"log": str(log).lower()}, json={"records": records})
-    return [p["next_day_fatigue_score"] for p in r.json()["predictions"]] if r else None
+    preds = predict_detailed(records, log)
+    return [p["next_day_fatigue_score"] for p in preds] if preds is not None else None
 
 
 @st.cache_data(ttl=30, show_spinner=False)
