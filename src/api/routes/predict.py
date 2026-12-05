@@ -59,21 +59,33 @@ async def predict(
             raise HTTPException(422, "Request feedback for one prediction at a time")
         token = secrets.token_urlsafe(32)
         prediction_id = uuid4().hex
-        await request.app.state.predictions.insert_one({
-            "_id": prediction_id, "features": body.records[0], "prediction": preds[0],
-            "created_at": now(), "model_version": os.getenv("MODEL_RUN_ID", "local"),
-            "feedback_hash": hashlib.sha256(token.encode()).hexdigest(),
-            "feedback_until": now() + timedelta(days=2),
-        })
+        await request.app.state.predictions.insert_one(
+            {
+                "_id": prediction_id,
+                "features": body.records[0],
+                "prediction": preds[0],
+                "created_at": now(),
+                "model_version": os.getenv("MODEL_RUN_ID", "local"),
+                "feedback_hash": hashlib.sha256(token.encode()).hexdigest(),
+                "feedback_until": now() + timedelta(days=2),
+            }
+        )
         ticket = {"prediction_id": prediction_id, "feedback_token": token}
     elif log:
         background.add_task(_log_predictions, request.app, body.records, preds)  # non-blocking
     bounds = prediction_bounds(preds, getattr(model, "interval_95", None))
     if bounds is None:
-        return PredictResponse(predictions=[Prediction(next_day_fatigue_score=p, **ticket) for p in preds])
+        return PredictResponse(
+            predictions=[Prediction(next_day_fatigue_score=p, **ticket) for p in preds]
+        )
     return PredictResponse(
         predictions=[
-            Prediction(next_day_fatigue_score=p, **ticket, low=round(float(lo), 2), high=round(float(hi), 2))
+            Prediction(
+                next_day_fatigue_score=p,
+                **ticket,
+                low=round(float(lo), 2),
+                high=round(float(hi), 2),
+            )
             for p, lo, hi in zip(preds, *bounds)
         ]
     )

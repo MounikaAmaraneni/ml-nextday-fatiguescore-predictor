@@ -1,4 +1,5 @@
 """SageMaker File channels: baseline/data.csv and optional feedback/labels.csv."""
+
 import os
 import shutil
 from pathlib import Path
@@ -18,8 +19,11 @@ def main():
     columns = [next(iter(item)) for item in ingestion._schema_config["columns"]]
     baseline = pd.read_csv("/opt/ml/input/data/baseline/data.csv", usecols=columns)
     ingestion.split_data_as_train_test(baseline[columns])
-    validated = pipeline.start_data_validation(DataIngestionArtifact(
-        trained_file_path=config.training_file_path, test_file_path=config.testing_file_path))
+    validated = pipeline.start_data_validation(
+        DataIngestionArtifact(
+            trained_file_path=config.training_file_path, test_file_path=config.testing_file_path
+        )
+    )
     labels = Path("/opt/ml/input/data/feedback/labels.csv")
     if labels.exists():
         rows = pd.read_csv(labels)

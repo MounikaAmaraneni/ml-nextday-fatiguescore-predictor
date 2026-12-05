@@ -12,7 +12,9 @@ aws s3api put-bucket-versioning --bucket "$bucket" --versioning-configuration St
 aws s3api put-public-access-block --bucket "$bucket" --public-access-block-configuration BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
 csv=data/raw/bedtime_screentime_sleep_debt.csv
 hash=$(shasum -a 256 "$csv" | cut -d' ' -f1)
-aws s3 cp "$csv" "s3://$bucket/datasets/$hash/data.csv" --only-show-errors
+if ! aws s3api head-object --bucket "$bucket" --key "datasets/$hash/data.csv" >/dev/null 2>&1; then
+  aws s3api put-object --bucket "$bucket" --key "datasets/$hash/data.csv" --body "$csv" --if-none-match '*' >/dev/null
+fi
 aws ecr get-login-password | docker login --username AWS --password-stdin "$registry"
 for component in backend frontend; do
   repo="fatigue-$component"

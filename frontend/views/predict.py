@@ -122,6 +122,24 @@ def _result_card(result: dict) -> None:
 
 
 def render() -> None:
+    if "feedback_id" in st.query_params:
+        st.subheader("Your next-day fatigue rating")
+        with st.form("return_feedback"):
+            token = st.text_input("Private code from your reminder email", type="password")
+            score = st.slider(
+                "Actual fatigue that morning (1 = fully alert, 10 = exhausted)", 1, 10
+            )
+            consent = st.checkbox("Allow my inputs and actual rating to be used for retraining")
+            if st.form_submit_button("Submit rating") and consent and token:
+                path = f"/predictions/{st.query_params['feedback_id']}/feedback"
+                if call(
+                    "PUT",
+                    path,
+                    headers={"Authorization": f"Bearer {token}"},
+                    json={"rating": score, "consent": True},
+                ):
+                    st.success("Your rating has been saved.")
+        return
     hero(
         "Next-day fatigue predictor",
         "Estimate how tired you may feel tomorrow from last night's sleep and your evening habits.",
@@ -153,13 +171,32 @@ def render() -> None:
         _result_card(result)
         ticket = result.get("ticket", {})
         if ticket.get("prediction_id"):
-            with st.form("actual_rating"):
-                rating = st.number_input("How fatigued did you feel this morning? (1–10)", 1, 10, value=None)
-                consent = st.checkbox("Allow my inputs and actual rating to be used for model training")
-                if st.form_submit_button("Save feedback") and consent and rating is not None:
-                    if call("PUT", f"/predictions/{ticket['prediction_id']}/feedback",
+            with st.expander("Email me a private feedback code"):
+                with st.form("email_reminder"):
+                    email = st.text_input("Verified demo email address")
+                    if st.form_submit_button("Email my instructions") and email:
+                        path = f"/predictions/{ticket['prediction_id']}/reminder"
+                        if call(
+                            "POST",
+                            path,
+                            json={"email": email},
                             headers={"Authorization": f"Bearer {ticket['feedback_token']}"},
-                            json={"rating": rating, "consent": True}):
+                        ):
+                            st.success("Reminder queued. Use it after waking tomorrow.")
+            with st.form("actual_rating"):
+                rating = st.number_input(
+                    "How fatigued did you feel this morning? (1–10)", 1, 10, value=None
+                )
+                consent = st.checkbox(
+                    "Allow my inputs and actual rating to be used for model training"
+                )
+                if st.form_submit_button("Save feedback") and consent and rating is not None:
+                    if call(
+                        "PUT",
+                        f"/predictions/{ticket['prediction_id']}/feedback",
+                        headers={"Authorization": f"Bearer {ticket['feedback_token']}"},
+                        json={"rating": rating, "consent": True},
+                    ):
                         st.success("Feedback saved.")
 
     left, right = st.columns([1.3, 1], gap="large")

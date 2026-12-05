@@ -22,5 +22,5 @@ for i in {1..36}; do
   if ssh "${ssh_opts[@]}" "ec2-user@$host" true 2>/dev/null; then break; fi
   sleep 5
 done
-ssh "${ssh_opts[@]}" "ec2-user@$host" 'set -eo pipefail; if ! command -v k3s >/dev/null; then curl -sfL https://get.k3s.io | sudo sh -s - server --disable traefik --disable servicelb; fi; sudo k3s kubectl wait node --all --for=condition=Ready --timeout=120s'
+ssh "${ssh_opts[@]}" "ec2-user@$host" 'set -eo pipefail; if ! command -v k3s >/dev/null; then curl -sfL https://get.k3s.io | sudo sh -s - server --disable traefik --disable servicelb; fi; for i in {1..30}; do test -n "$(sudo k3s kubectl get nodes -o name)" && break; sleep 2; done; sudo k3s kubectl wait node --all --for=condition=Ready --timeout=120s'
 echo "$id $host"
