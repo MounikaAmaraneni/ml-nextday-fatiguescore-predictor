@@ -21,12 +21,14 @@ bucket=release["bucket"]
 account=aws("sts","get-caller-identity")["Account"]
 if bucket!=f"fatigue-demo-{account}-ap-southeast-2":
     raise SystemExit("Unexpected bucket")
-inst=aws("ec2","describe-instances","--instance-ids",args.instance_id)["Reservations"][0]["Instances"][0]
-if {"Key":"Name","Value":"fatigue-release-demo"} not in inst["Tags"]:
+reservations = aws("ec2", "describe-instances", "--instance-ids", args.instance_id)["Reservations"]
+instances = [instance for reservation in reservations for instance in reservation["Instances"]]
+if any({"Key": "Name", "Value": "fatigue-release-demo"} not in instance["Tags"] for instance in instances):
     raise SystemExit("Unexpected instance tag")
 if aws("sagemaker","list-training-jobs","--name-contains","fatigue-","--status-equals","InProgress")["TrainingJobSummaries"]:
     raise SystemExit("Training still running")
-aws("ec2","terminate-instances","--instance-ids",args.instance_id)
+if instances:
+    aws("ec2","terminate-instances","--instance-ids",args.instance_id)
 # Delete only objects from the isolated demo bucket. Keep any new feedback
 # or unexpected content until its owner has reviewed its retention.
 current=aws("s3api","list-object-versions","--bucket",bucket)
@@ -39,4 +41,5 @@ for v in versions:
 aws("s3api","delete-bucket","--bucket",bucket)
 for repo in ("fatigue-backend","fatigue-frontend"):
     aws("ecr","delete-repository","--repository-name",repo,"--force")
-aws("ec2","wait","instance-terminated","--instance-ids",args.instance_id)
+if instances:
+    aws("ec2","wait","instance-terminated","--instance-ids",args.instance_id)
