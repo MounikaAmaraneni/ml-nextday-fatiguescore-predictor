@@ -30,7 +30,7 @@ with tempfile.TemporaryDirectory() as tmp:
                 raise SystemExit("Missing artifact " + name)
         metrics = json.load(bundle.extractfile(files["metrics.json"]))
 account = aws("sts","get-caller-identity")["Account"]
-manifest = dict(run=args.job,bucket=bucket,key=key,version=version,sha256=checksum,
+manifest = dict(run=args.job,image_tag=args.image_tag,bucket=bucket,key=key,version=version,sha256=checksum,
                 input_columns=metrics["input_columns"],test_metrics=metrics.get("test_metrics"))
 for component in ("backend","frontend"):
     repo = "fatigue-" + component

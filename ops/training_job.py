@@ -60,7 +60,7 @@ def main():
         print(setup_role(account, bucket))
         return
     digest = aws("ecr", "describe-images", "--repository-name", "fatigue-backend",
-                 "--image-ids", f"imageTag={args.release}")["imageDetails"][0]["imageDigest"]
+                 "--image-ids", f"imageTag={args.release}-training")["imageDetails"][0]["imageDigest"]
     csv = Path(__file__).resolve().parents[1] / "data/raw/bedtime_screentime_sleep_debt.csv"
     dataset = hashlib.sha256(csv.read_bytes()).hexdigest()
     channels = [channel("baseline", f"s3://{bucket}/datasets/{dataset}/")]
@@ -74,7 +74,7 @@ def main():
            "InputDataConfig": channels, "OutputDataConfig": {"S3OutputPath": f"s3://{bucket}/runs/"},
            "ResourceConfig": {"InstanceType": args.instance, "InstanceCount": 1, "VolumeSizeInGB": 20},
            "StoppingCondition": {"MaxRuntimeInSeconds": 1200},
-           "Environment": {"MLFLOW_TRACKING_URI": "sqlite:////tmp/fatigue-mlflow.db",
+           "Environment": {"FATIGUE_TRAINING_PROFILE": "xgboost",
                            "LOKY_MAX_CPU_COUNT": "2", "OMP_NUM_THREADS": "1"}}
     existing = aws("sagemaker", "list-training-jobs", "--name-contains", run)["TrainingJobSummaries"]
     if not any(j["TrainingJobName"] == run for j in existing):

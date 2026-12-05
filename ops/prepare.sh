@@ -26,3 +26,9 @@ for component in backend frontend; do
   docker build --platform linux/amd64 --provenance=false -f "$file" -t "$registry/$repo:${RELEASE_TAG:?Set RELEASE_TAG}" .
   docker push "$registry/$repo:$RELEASE_TAG"
 done
+
+# SageMaker mounts its own input/output directories. Use the service's default
+# training UID for that job while keeping the serving containers unprivileged.
+printf 'FROM %s/fatigue-backend:%s\nUSER root\n' "$registry" "$RELEASE_TAG" |
+  docker build --platform linux/amd64 --provenance=false -t "$registry/fatigue-backend:$RELEASE_TAG-training" -
+docker push "$registry/fatigue-backend:$RELEASE_TAG-training"

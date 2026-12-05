@@ -1,4 +1,5 @@
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -190,6 +191,8 @@ class ModelTrainer:
             "Stacking": {},  # base models fixed above; scored with plain CV
         }
 
+        if os.getenv("FATIGUE_TRAINING_PROFILE") == "xgboost":
+            models = {"XGBoost Regressor": models["XGBoost Regressor"]}
         model_report: dict = evaluate_models(
             X_train=X_train,
             y_train=y_train,
