@@ -12,7 +12,7 @@ from src.pipeline.training_pipeline import TrainingPipeline
 
 
 def main():
-    pipeline = TrainingPipeline()
+    pipeline = TrainingPipeline(enable_mlflow=False)
     config = DataIngestionConfig(training_pipeline_config=pipeline.training_pipeline_config)
     ingestion = DataIngestion(config)
     columns = [next(iter(item)) for item in ingestion._schema_config["columns"]]

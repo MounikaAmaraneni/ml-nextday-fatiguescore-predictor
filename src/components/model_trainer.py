@@ -54,8 +54,10 @@ class ModelTrainer:
         self,
         model_trainer_config: ModelTrainerConfig,
         data_transformation_artifact: DataTransformationArtifact,
+        enable_mlflow: bool = True,
     ):
         try:
+            self.enable_mlflow = enable_mlflow
             self.model_trainer_config = model_trainer_config
             self.data_transformation_artifact = data_transformation_artifact
 
@@ -230,7 +232,8 @@ class ModelTrainer:
         cv_residuals = y_train - cv_pred
 
         # track the experiments with mlflow
-        self.track_mlflow(best_model, best_model_name, regression_test_metric)
+        if self.enable_mlflow:
+            self.track_mlflow(best_model, best_model_name, regression_test_metric)
 
         # test accuracy per sleep band (one model for everyone; error differs by segment)
         ui_columns = read_yaml_file(SCHEMA_FILE_PATH)["ui_columns"]
