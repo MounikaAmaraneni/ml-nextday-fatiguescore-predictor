@@ -35,6 +35,8 @@ class PredictRequest(BaseModel):
 
 
 class Prediction(BaseModel):
+    prediction_id: str | None = None
+    feedback_token: str | None = None
     next_day_fatigue_score: float = Field(ge=1, le=10)
     # Likely range (95%) from the model's cross-validated errors; None for older models.
     low: float | None = Field(default=None, ge=1, le=10)
@@ -79,6 +81,7 @@ class FeatureStats(BaseModel):
 
 
 class ModelInfo(BaseModel):
+    run_id: str | None = None
     """What the UI shows about the trained model (written by the trainer as metrics.json)."""
 
     model_name: str

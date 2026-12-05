@@ -23,10 +23,10 @@ def call(method: str, path: str, quiet: bool = False, **kwargs) -> httpx.Respons
     return None
 
 
-def predict_detailed(records: list[dict], log: bool = True) -> list[dict] | None:
+def predict_detailed(records: list[dict], log: bool = True, feedback: bool = False) -> list[dict] | None:
     """Each record's prediction: `next_day_fatigue_score`, plus the likely range `low` / `high`
     (None for models trained before ranges existed). `log=False` keeps it out of the history."""
-    r = call("POST", "/predict", params={"log": str(log).lower()}, json={"records": records})
+    r = call("POST", "/predict", params={"log": str(log).lower(), "feedback": str(feedback).lower()}, json={"records": records})
     return r.json()["predictions"] if r else None
 
 

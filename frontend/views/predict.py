@@ -1,7 +1,7 @@
 import plotly.graph_objects as go
 import streamlit as st
 
-from api import model_info, predict, predict_detailed
+from api import call, model_info, predict, predict_detailed
 from content import BAND_STYLE, FIELDS
 from logic import band, build_records, out_of_range, read_scores, tips
 from theme import card_header, empty_state, hero
@@ -23,7 +23,7 @@ def _form() -> tuple[dict[str, float], bool]:
 
 def _explain(inputs: dict[str, float], info: dict | None) -> dict | None:
     """Score the user's inputs (logged to history) and, separately, the what-if records."""
-    detailed = predict_detailed([inputs])
+    detailed = predict_detailed([inputs], feedback=True)
     if detailed is None:
         return None
     scores = [detailed[0]["next_day_fatigue_score"]]
@@ -36,6 +36,7 @@ def _explain(inputs: dict[str, float], info: dict | None) -> dict | None:
         return None
     what_if, effects = read_scores(scores[0], extra, names, drivers)
     return {
+        "ticket": detailed[0],
         "inputs": inputs,
         "score": scores[0],
         "likely": likely if None not in likely else None,
@@ -150,6 +151,16 @@ def render() -> None:
         if result["inputs"] != inputs:
             st.caption("Inputs changed. Choose Predict to update the result.")
         _result_card(result)
+        ticket = result.get("ticket", {})
+        if ticket.get("prediction_id"):
+            with st.form("actual_rating"):
+                rating = st.number_input("How fatigued did you feel this morning? (1–10)", 1, 10, value=None)
+                consent = st.checkbox("Allow my inputs and actual rating to be used for model training")
+                if st.form_submit_button("Save feedback") and consent and rating is not None:
+                    if call("PUT", f"/predictions/{ticket['prediction_id']}/feedback",
+                            headers={"Authorization": f"Bearer {ticket['feedback_token']}"},
+                            json={"rating": rating, "consent": True}):
+                        st.success("Feedback saved.")
 
     left, right = st.columns([1.3, 1], gap="large")
     with left, st.container(border=True):
