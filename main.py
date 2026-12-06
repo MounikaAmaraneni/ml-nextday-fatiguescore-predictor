@@ -57,4 +57,4 @@ if __name__ == "__main__":
         logger.info(f"Completed model trainer: {model_trainer_artifact}")
 
     except Exception as e:
-        raise FatiguePredictionException(e, sys) 
+        raise FatiguePredictionException(e, sys)
