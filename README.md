@@ -198,6 +198,8 @@ Explained in [docs/docker_compose.md](docs/docker_compose.md) and [docs/docker_i
 
 Use **one** uvicorn worker (training status is kept in memory). Set `API_URL` if the UI should call a different API address. Details: [docs/fastapi_backend.md](docs/fastapi_backend.md).
 
+The UI was made such that there is a clear navigation of how the project works
+
 ## Tests
 
 ```bash
