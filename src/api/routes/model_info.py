@@ -1,5 +1,6 @@
 import asyncio
 import json
+import os
 
 from fastapi import APIRouter, HTTPException, Request
 
@@ -17,6 +18,7 @@ async def model_info(request: Request):
         raise HTTPException(503, "No model report found. Train first via POST /train.")
 
     report = json.loads(await asyncio.to_thread(path.read_text))
+    report["run_id"] = os.getenv("MODEL_RUN_ID")
     ui_columns = request.app.state.ui_columns
     return ModelInfo(
         **report,

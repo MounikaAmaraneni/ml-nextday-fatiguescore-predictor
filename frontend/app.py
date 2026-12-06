@@ -4,6 +4,7 @@ Run the API first:  uv run uvicorn src.api.main:app
 Then:               uv run streamlit run frontend/app.py
 """
 
+import os
 from pathlib import Path
 
 import streamlit as st
@@ -24,8 +25,9 @@ pages = [
     st.Page(dataset.render, title="Dataset and features", icon="🗂️", url_path="dataset"),
     st.Page(batch.render, title="Batch CSV", icon="📄", url_path="batch"),
     st.Page(history.render, title="History", icon="🕘", url_path="history"),
-    st.Page(train.render, title="Train", icon="⚙️", url_path="train"),
 ]
+if not os.getenv("MANAGED_DEPLOYMENT"):
+    pages.append(st.Page(train.render, title="Train", icon="⚙️", url_path="train"))
 with st.sidebar:
     st.caption("For learning only. Not a medical or diagnostic tool.")
 st.navigation(pages).run()

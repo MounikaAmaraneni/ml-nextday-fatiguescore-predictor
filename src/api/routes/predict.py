@@ -1,4 +1,9 @@
 import asyncio
+import hashlib
+import os
+import secrets
+from datetime import timedelta
+from uuid import uuid4
 
 import pandas as pd
 from fastapi import APIRouter, BackgroundTasks, FastAPI, HTTPException, Request
@@ -29,6 +34,7 @@ async def predict(
     body: PredictRequest,
     request: Request,
     background: BackgroundTasks,
+    feedback: bool = False,
     log: bool = True,  # the UI sends what-if records with log=false so history stays clean
 ):
     model: FatigueModel | None = request.app.state.model
@@ -47,14 +53,39 @@ async def predict(
     raw = await asyncio.to_thread(model.predict, frame)
     preds = [round(min(TARGET_MAX, max(TARGET_MIN, float(p))), 2) for p in raw]
 
-    if log:
+    ticket = {}
+    if feedback and log:
+        if len(preds) != 1:
+            raise HTTPException(422, "Request feedback for one prediction at a time")
+        token = secrets.token_urlsafe(32)
+        prediction_id = uuid4().hex
+        await request.app.state.predictions.insert_one(
+            {
+                "_id": prediction_id,
+                "features": body.records[0],
+                "prediction": preds[0],
+                "created_at": now(),
+                "model_version": os.getenv("MODEL_RUN_ID", "local"),
+                "feedback_hash": hashlib.sha256(token.encode()).hexdigest(),
+                "feedback_until": now() + timedelta(days=2),
+            }
+        )
+        ticket = {"prediction_id": prediction_id, "feedback_token": token}
+    elif log:
         background.add_task(_log_predictions, request.app, body.records, preds)  # non-blocking
     bounds = prediction_bounds(preds, getattr(model, "interval_95", None))
     if bounds is None:
-        return PredictResponse(predictions=[Prediction(next_day_fatigue_score=p) for p in preds])
+        return PredictResponse(
+            predictions=[Prediction(next_day_fatigue_score=p, **ticket) for p in preds]
+        )
     return PredictResponse(
         predictions=[
-            Prediction(next_day_fatigue_score=p, low=round(float(lo), 2), high=round(float(hi), 2))
+            Prediction(
+                next_day_fatigue_score=p,
+                **ticket,
+                low=round(float(lo), 2),
+                high=round(float(hi), 2),
+            )
             for p, lo, hi in zip(preds, *bounds)
         ]
     )

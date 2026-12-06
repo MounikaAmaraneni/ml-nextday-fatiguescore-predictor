@@ -22,7 +22,8 @@ from src.logging.logger import logger
 
 
 class TrainingPipeline:
-    def __init__(self):
+    def __init__(self, enable_mlflow: bool = True):
+        self.enable_mlflow = enable_mlflow
         self.training_pipeline_config = TrainingPipelineConfig()
 
     def start_data_ingestion(self) -> DataIngestionArtifact:
@@ -91,6 +92,7 @@ class TrainingPipeline:
                 training_pipeline_config=self.training_pipeline_config
             )
             model_trainer = ModelTrainer(
+                enable_mlflow=self.enable_mlflow,
                 model_trainer_config=model_trainer_config,
                 data_transformation_artifact=data_transformation_artifact,
             )

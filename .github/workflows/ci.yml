@@ -2,7 +2,7 @@ name: Fatigue predictor CI
 
 on:
   push:
-    branches: [naren-cicd]
+    branches: [naren-cicd, naren/model-release]
   pull_request:
     branches: [jsm]
 

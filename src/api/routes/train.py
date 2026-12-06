@@ -1,4 +1,5 @@
 import asyncio
+import os
 
 from fastapi import APIRouter, BackgroundTasks, FastAPI, HTTPException, Request
 
@@ -33,6 +34,8 @@ async def _run_training(app: FastAPI) -> None:
 
 @router.post("/train", response_model=TrainingStatus, status_code=202)
 async def train(request: Request, background: BackgroundTasks):
+    if os.getenv("MODEL_RUN_ID"):
+        raise HTTPException(403, "Use the authorized training operator")
     if request.app.state.training.status == "running":
         raise HTTPException(409, "Training already running")
     request.app.state.training = status = TrainingStatus(status="running", started_at=now())
