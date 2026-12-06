@@ -1,0 +1,28 @@
+{
+  "run": "fatigue-4b357ca00a5388fe476bf405",
+  "image_tag": "52272d6",
+  "bucket": "fatigue-demo-004729942424-ap-southeast-2",
+  "key": "runs/fatigue-4b357ca00a5388fe476bf405/output/model.tar.gz",
+  "version": "x_0pQfXE9skhMR63UEem0DgnHvsouUAA",
+  "sha256": "61c6e5ad69ee783c343f454ff2a8b61763515751050c603c02bee274404a5168",
+  "input_columns": [
+    "total_sleep_hours",
+    "bedtime_phone_minutes",
+    "sleep_latency_min",
+    "caffeine_post_5pm_mg",
+    "screen_brightness_pct",
+    "blue_light_filter_active",
+    "deep_sleep_pct",
+    "morning_alarm_snoozes"
+  ],
+  "test_metrics": {
+    "mae": 0.39582838326341974,
+    "rmse": 0.5588879308013143,
+    "mse": 0.31235571919537464,
+    "r2": 0.9580854854149692
+  },
+  "baseline": "s3://fatigue-demo-004729942424-ap-southeast-2/datasets/8d0640c67c564d586f95f4a806071680c13e3491cd8c44443e85c60e0fb17f33/",
+  "training_image": "004729942424.dkr.ecr.ap-southeast-2.amazonaws.com/fatigue-backend@sha256:fc3630a39ba5f0e7acf6af824bdc96a0711aca20a9b7d6460d10637aef7ebd3f",
+  "backend": "004729942424.dkr.ecr.ap-southeast-2.amazonaws.com/fatigue-backend@sha256:89ffce92f14c6964cc10aed6aa899ca0477f8fbe58aaccecadb858c8b0c4b266",
+  "frontend": "004729942424.dkr.ecr.ap-southeast-2.amazonaws.com/fatigue-frontend@sha256:030b7ccc0945938ccf6a9408cd57bd8a2cd9d6ecd54d5437992fac2878a9c140"
+}
