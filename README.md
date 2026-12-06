@@ -47,7 +47,7 @@ uv run python main.py                # 4. run the whole pipeline
 All commands run from the project root. Put the dataset at `data/bedtime_screentime_sleep_debt.csv`.
 
 ### Run the API and UI (after training once)
-
+The UI was made such that there is a clear navigation of how the project works
 ```bash
 uv run uvicorn src.api.main:app --reload   # API   http://localhost:8000  (Swagger: /docs)
 uv run streamlit run frontend/app.py       # UI    http://localhost:8501
@@ -198,7 +198,7 @@ Explained in [docs/docker_compose.md](docs/docker_compose.md) and [docs/docker_i
 
 Use **one** uvicorn worker (training status is kept in memory). Set `API_URL` if the UI should call a different API address. Details: [docs/fastapi_backend.md](docs/fastapi_backend.md).
 
-The UI was made such that there is a clear navigation of how the project works
+
 
 ## Tests
 
